@@ -1,0 +1,29 @@
+<% const topbarName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || (organiser ? 'Organiser' : 'Team Member'); %>
+<% const topbarInitials = topbarName.split(' ').slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase(); %>
+<div class="workspace-topbar" role="banner">
+  <button type="button" id="workspace-search-trigger" class="workspace-topbar-search" aria-label="Search messages, files, and tasks">
+    <svg class="workspace-topbar-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="8"></circle>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </svg>
+    <span class="workspace-topbar-search-text">Search messages, files, tasks…</span>
+    <kbd class="workspace-topbar-kbd">⌘K</kbd>
+  </button>
+
+  <div class="workspace-topbar-actions">
+    <a href="?view=inbox" id="workspace-topbar-bell" class="workspace-topbar-bell" aria-label="Notifications and Inbox" title="Inbox &amp; notifications">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+      </svg>
+      <span class="workspace-topbar-bell-dot" id="workspace-topbar-bell-dot" hidden></span>
+    </a>
+    <a href="?view=settings" id="workspace-topbar-avatar" class="workspace-topbar-avatar" title="<%= topbarName %> — Settings" aria-label="Account settings for <%= topbarName %>">
+      <% if (user?.avatar) { %>
+        <img src="<%= user.avatar %>" alt="<%= topbarName %>" />
+      <% } else { %>
+        <span><%= topbarInitials %></span>
+      <% } %>
+    </a>
+  </div>
+</div>

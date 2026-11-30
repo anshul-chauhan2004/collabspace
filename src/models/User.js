@@ -77,6 +77,36 @@ const userSchema = new mongoose.Schema(
       default: Date.now,
     },
     inboxSeenAt: Date,
+    settings: {
+      notifications: {
+        emailNotifications: {
+          type: Boolean,
+          default: true,
+        },
+        taskDeadlineReminders: {
+          type: Boolean,
+          default: true,
+        },
+        teamInvitationAlerts: {
+          type: Boolean,
+          default: true,
+        },
+      },
+      privacy: {
+        showOnlineStatus: {
+          type: Boolean,
+          default: true,
+        },
+        allowDirectMessages: {
+          type: Boolean,
+          default: true,
+        },
+        profileVisibility: {
+          type: Boolean,
+          default: true,
+        },
+      },
+    },
     emailVerified: {
       type: Boolean,
       default: false,

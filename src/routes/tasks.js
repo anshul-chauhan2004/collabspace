@@ -5,6 +5,7 @@ const path = require("path");
 const fs = require("fs");
 const Task = require("../models/Task");
 const Team = require("../models/Team");
+const User = require("../models/User");
 const Message = require("../models/Message");
 const { catchAsync, AppError } = require("../middleware/errorHandler");
 const {
@@ -19,6 +20,88 @@ const {
 } = require("../middleware/cache");
 
 const router = express.Router();
+
+const TASK_STATUS_LABELS = {
+  todo: "To Do",
+  in_progress: "In Progress",
+  review: "Review",
+  completed: "Completed",
+  cancelled: "Cancelled",
+};
+
+const TASK_PRIORITY_LABELS = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  urgent: "Urgent",
+};
+
+function formatTaskStatusLabel(status) {
+  return TASK_STATUS_LABELS[status] || status || "Unknown";
+}
+
+function formatTaskPriorityLabel(priority) {
+  return TASK_PRIORITY_LABELS[priority] || priority || "Normal";
+}
+
+function formatTaskDueLabel(dueDate) {
+  if (!dueDate) return "";
+  const parsed = new Date(dueDate);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function normalizeDateKey(dueDate) {
+  if (!dueDate) return "";
+  const parsed = new Date(dueDate);
+  return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
+}
+
+async function resolvePersonName(userId) {
+  if (!userId) return "";
+  const person = await User.findById(userId).select("firstName lastName username").lean();
+  if (!person) return "";
+  return [person.firstName, person.lastName].filter(Boolean).join(" ").trim() || person.username || "";
+}
+
+async function postTaskUpdateMessage({ teamId, userId, taskId, action, taskTitle, customContent }) {
+  if (!teamId || !userId || !taskId) return null;
+  const message = await Message.createTaskUpdateMessage(
+    teamId,
+    userId,
+    taskId,
+    action,
+    taskTitle,
+    customContent,
+  );
+  await message.populate("sender", "username firstName lastName avatar");
+  const { io } = require("../app");
+  if (io) {
+    io.to(`team-${teamId}`).emit("new message", {
+      _id: message._id,
+      content: message.content,
+      messageType: message.messageType,
+      metadata: message.metadata,
+      sender: {
+        _id: message.sender?._id,
+        username: message.sender?.username || "Team member",
+        firstName: message.sender?.firstName || "",
+        lastName: message.sender?.lastName || "",
+        avatar: message.sender?.avatar || null,
+      },
+      team: String(teamId),
+      teamId: String(teamId),
+      createdAt: message.createdAt,
+      timestamp: message.createdAt.toISOString(),
+      status: "delivered",
+      attachments: [],
+      reactions: [],
+      replyTo: null,
+      isEdited: false,
+    });
+  }
+  return message;
+}
 
 // Helper function to check if user has access to a task
 const checkTaskAccess = (task, userId) => {
@@ -436,6 +519,7 @@ router.post(
         assignedTo,
         sourceMessage,
         priority,
+        status,
         dueDate,
         estimatedHours,
         tags,
@@ -470,6 +554,7 @@ router.post(
       }
 
       // Create new task
+      const validStatuses = ["todo", "in_progress", "review", "completed"];
       const task = new Task({
         title,
         description,
@@ -478,6 +563,7 @@ router.post(
         assignedTo,
         sourceMessage,
         priority,
+        ...(validStatuses.includes(status) ? { status } : {}),
         dueDate,
         estimatedHours,
         tags,
@@ -505,13 +591,24 @@ router.post(
 
       // Create system message for task creation
       try {
-        await Message.createTaskUpdateMessage(
-          team,
-          req.user._id,
-          task._id,
-          "created",
-          title
-        );
+        const assigneeName = task.assignedTo
+          ? [task.assignedTo.firstName, task.assignedTo.lastName].filter(Boolean).join(" ").trim() || task.assignedTo.username
+          : "";
+        const createDetails = [
+          priority ? `${formatTaskPriorityLabel(priority)} priority` : "",
+          assigneeName ? `assigned to ${assigneeName}` : "",
+        ].filter(Boolean);
+        const createdContent = createDetails.length
+          ? `created a new task "${title}" (${createDetails.join(", ")})`
+          : `created a new task "${title}"`;
+        await postTaskUpdateMessage({
+          teamId: team,
+          userId: req.user._id,
+          taskId: task._id,
+          action: "created",
+          taskTitle: title,
+          customContent: createdContent,
+        });
       } catch (error) {
         logger.warn("Failed to create task update message:", error.message);
       }
@@ -691,6 +788,17 @@ router.put(
         (key) => updateData[key] === undefined && delete updateData[key]
       );
 
+      const previousSnapshot = {
+        title: task.title,
+        description: task.description || "",
+        status: task.status,
+        priority: task.priority,
+        dueKey: normalizeDateKey(task.dueDate),
+        assignedTo: task.assignedTo ? String(task.assignedTo._id || task.assignedTo) : "",
+        category: task.category || "",
+        estimatedHours: task.estimatedHours ?? null,
+      };
+
       // Update task
       console.log("Attempting to update task with data:", updateData);
       Object.assign(task, updateData);
@@ -720,15 +828,67 @@ router.put(
       await task.populate("team", "name");
       await task.populate("createdBy", "username firstName lastName avatar");
 
-      // Create system message for task update
+      // Create system message for specific task changes
       try {
-        await Message.createTaskUpdateMessage(
-          task.team._id,
-          req.user._id,
-          task._id,
-          "updated",
-          task.title
-        );
+        const changeDetails = [];
+        if (updateData.title !== undefined && task.title !== previousSnapshot.title) {
+          changeDetails.push(`title changed from "${previousSnapshot.title}" to "${task.title}"`);
+        }
+        if (updateData.description !== undefined && (task.description || "") !== previousSnapshot.description) {
+          changeDetails.push("updated description");
+        }
+        if (updateData.status !== undefined && task.status !== previousSnapshot.status) {
+          changeDetails.push(`status: ${formatTaskStatusLabel(previousSnapshot.status)} -> ${formatTaskStatusLabel(task.status)}`);
+        }
+        if (updateData.priority !== undefined && task.priority !== previousSnapshot.priority) {
+          changeDetails.push(`priority: ${formatTaskPriorityLabel(previousSnapshot.priority)} -> ${formatTaskPriorityLabel(task.priority)}`);
+        }
+        if (updateData.dueDate !== undefined) {
+          const nextDueKey = normalizeDateKey(task.dueDate);
+          if (nextDueKey !== previousSnapshot.dueKey) {
+            changeDetails.push(nextDueKey ? `due date set to ${formatTaskDueLabel(task.dueDate)}` : "removed due date");
+          }
+        }
+        if (updateData.assignedTo !== undefined) {
+          const nextAssignee = task.assignedTo ? String(task.assignedTo._id || task.assignedTo) : "";
+          if (nextAssignee !== previousSnapshot.assignedTo) {
+            const assigneeName = nextAssignee ? await resolvePersonName(nextAssignee) : "";
+            changeDetails.push(assigneeName ? `assigned to ${assigneeName}` : "unassigned");
+          }
+        }
+        if (updateData.category !== undefined && (task.category || "") !== previousSnapshot.category) {
+          changeDetails.push(task.category ? `category set to ${task.category}` : "cleared category");
+        }
+        if (updateData.estimatedHours !== undefined && (task.estimatedHours ?? null) !== previousSnapshot.estimatedHours) {
+          changeDetails.push(`estimated hours set to ${task.estimatedHours ?? 0}`);
+        }
+
+        if (changeDetails.length > 0) {
+          let customContent;
+          let messageAction = "updated";
+          if (changeDetails.length === 1 && updateData.status !== undefined && task.status !== previousSnapshot.status) {
+            if (task.status === "completed") {
+              messageAction = "completed";
+              customContent = `marked the task "${task.title}" as Completed (was ${formatTaskStatusLabel(previousSnapshot.status)})`;
+            } else if (task.status === "cancelled") {
+              messageAction = "cancelled";
+              customContent = `cancelled the task "${task.title}" (was ${formatTaskStatusLabel(previousSnapshot.status)})`;
+            } else {
+              customContent = `moved the task "${task.title}" from ${formatTaskStatusLabel(previousSnapshot.status)} to ${formatTaskStatusLabel(task.status)}`;
+            }
+          } else {
+            customContent = `updated the task "${task.title}" (${changeDetails.join(", ")})`;
+          }
+
+          await postTaskUpdateMessage({
+            teamId: task.team._id,
+            userId: req.user._id,
+            taskId: task._id,
+            action: messageAction,
+            taskTitle: task.title,
+            customContent,
+          });
+        }
       } catch (error) {
         logger.warn("Failed to create task update message:", error.message);
       }
@@ -953,13 +1113,18 @@ router.post(
 
       // Create system message for task assignment
       try {
-        await Message.createTaskUpdateMessage(
-          task.team._id,
-          req.user._id,
-          task._id,
-          "assigned",
-          task.title
-        );
+        const assigneeName = await resolvePersonName(userId);
+        const assignContent = assigneeName
+          ? `assigned the task "${task.title}" to ${assigneeName}`
+          : `assigned the task "${task.title}"`;
+        await postTaskUpdateMessage({
+          teamId: task.team._id,
+          userId: req.user._id,
+          taskId: task._id,
+          action: "assigned",
+          taskTitle: task.title,
+          customContent: assignContent,
+        });
       } catch (error) {
         logger.warn("Failed to create task update message:", error.message);
       }
@@ -1050,21 +1215,33 @@ router.post(
 
       logger.info(`User has access, updating status...`);
 
+      const previousStatus = task.status;
+
       // Update status
       await task.updateStatus(status, req.user._id);
 
       logger.info(`Status updated successfully`);
 
-      // Create system message for status change
+      // Create system message for specific status change
       try {
-        const action = status === "completed" ? "completed" : "updated";
-        await Message.createTaskUpdateMessage(
-          task.team._id,
-          req.user._id,
-          task._id,
-          action,
-          task.title
-        );
+        if (previousStatus !== status) {
+          const action = status === "completed" ? "completed" : status === "cancelled" ? "cancelled" : "updated";
+          const prevLabel = formatTaskStatusLabel(previousStatus);
+          const nextLabel = formatTaskStatusLabel(status);
+          const statusContent = status === "completed"
+            ? `marked the task "${task.title}" as Completed (was ${prevLabel})`
+            : status === "cancelled"
+              ? `cancelled the task "${task.title}" (was ${prevLabel})`
+              : `moved the task "${task.title}" from ${prevLabel} to ${nextLabel}`;
+          await postTaskUpdateMessage({
+            teamId: task.team._id,
+            userId: req.user._id,
+            taskId: task._id,
+            action,
+            taskTitle: task.title,
+            customContent: statusContent,
+          });
+        }
       } catch (error) {
         logger.warn("Failed to create task update message:", error.message);
       }

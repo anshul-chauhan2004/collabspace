@@ -36,8 +36,8 @@ const authenticateSession = async (req, res, next) => {
       });
     }
 
-    // Update last seen timestamp for persistent sessions
-    if (req.session.persistent) {
+    // Update last seen timestamp (throttled to at most once per minute)
+    if (!user.lastSeen || Date.now() - new Date(user.lastSeen).getTime() > 60 * 1000) {
       try {
         await user.updateLastSeen();
       } catch (error) {

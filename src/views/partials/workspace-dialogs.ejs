@@ -32,3 +32,119 @@
     </div>
   </form>
 </dialog>
+
+<dialog id="workspace-quick-task-dialog" class="workspace-dialog" aria-labelledby="workspace-quick-task-heading">
+  <div class="workspace-dialog-heading">
+    <h2 id="workspace-quick-task-heading">Add task</h2>
+    <button class="workspace-close" type="button" data-quick-task-cancel aria-label="Close add task dialog">×</button>
+  </div>
+  <form id="workspace-quick-task-form">
+    <input type="hidden" id="workspace-quick-task-status" name="status" value="todo" />
+    <label for="workspace-quick-task-title">Task title</label>
+    <input id="workspace-quick-task-title" name="title" required minlength="3" maxlength="200" placeholder="e.g., Review project pitch deck" autofocus />
+    <div class="workspace-form-grid">
+      <div>
+        <label for="workspace-quick-task-team">Team</label>
+        <select id="workspace-quick-task-team" name="team" required></select>
+      </div>
+      <div>
+        <label for="workspace-quick-task-priority">Priority</label>
+        <select id="workspace-quick-task-priority" name="priority">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+          <option value="urgent">Urgent</option>
+        </select>
+      </div>
+    </div>
+    <div class="workspace-form-grid">
+      <div>
+        <label for="workspace-quick-task-due">Due date</label>
+        <input id="workspace-quick-task-due" name="dueDate" type="date" />
+      </div>
+      <div>
+        <label for="workspace-quick-task-assignee">Assign to</label>
+        <select id="workspace-quick-task-assignee" name="assignedTo"><option value="">Myself</option></select>
+      </div>
+    </div>
+    <p id="workspace-quick-task-error" class="workspace-error" role="status" hidden></p>
+    <div class="workspace-dialog-actions">
+      <button class="workspace-button workspace-secondary" type="button" data-quick-task-cancel>Cancel</button>
+      <button class="workspace-button workspace-primary" type="submit">Add task</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="workspace-search-dialog" class="workspace-dialog workspace-search-dialog" aria-labelledby="workspace-search-heading">
+  <div class="workspace-search-modal-head">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="11" cy="11" r="8"></circle>
+      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </svg>
+    <input id="workspace-search-input" type="search" placeholder="Search messages, files, tasks, or teams…" autocomplete="off" aria-label="Search workspace" />
+    <button class="workspace-close" type="button" id="workspace-search-close" aria-label="Close search">×</button>
+  </div>
+  <div id="workspace-search-results" class="workspace-search-results" aria-live="polite"></div>
+</dialog>
+
+<dialog id="workspace-files-dialog" class="workspace-dialog" aria-labelledby="workspace-files-heading">
+  <div class="workspace-dialog-heading">
+    <h2 id="workspace-files-heading">Shared Files</h2>
+    <form method="dialog"><button class="workspace-close" type="submit" aria-label="Close shared files">×</button></form>
+  </div>
+  <div id="workspace-files-list" class="workspace-files-list" aria-live="polite"></div>
+</dialog>
+
+<dialog id="workspace-event-dialog" class="workspace-dialog" aria-labelledby="workspace-event-heading">
+  <div class="workspace-dialog-heading">
+    <h2 id="workspace-event-heading">Schedule Event or Timer</h2>
+    <button class="workspace-close" type="button" data-event-cancel aria-label="Close schedule dialog">×</button>
+  </div>
+  <form id="workspace-event-form">
+    <div class="workspace-event-mode-tabs" role="tablist" aria-label="Scheduling mode">
+      <button type="button" class="workspace-event-mode-tab is-active" data-event-mode="datetime" aria-selected="true">Schedule Date &amp; Time</button>
+      <button type="button" class="workspace-event-mode-tab" data-event-mode="timer" aria-selected="false">Countdown Timer</button>
+    </div>
+
+    <label for="workspace-event-title">Event / reminder title</label>
+    <input id="workspace-event-title" name="title" required maxlength="120" placeholder="e.g., Daily Standup or Test_meeting" />
+
+    <div id="workspace-event-datetime-fields" class="workspace-event-mode-panel">
+      <label for="workspace-event-datetime" style="margin-top: 12px;">Date &amp; time</label>
+      <input id="workspace-event-datetime" name="scheduledFor" type="datetime-local" />
+    </div>
+
+    <div id="workspace-event-timer-fields" class="workspace-event-mode-panel" hidden>
+      <label for="workspace-event-timer-minutes" style="margin-top: 12px;">Notify after (minutes)</label>
+      <div class="workspace-timer-presets" role="group" aria-label="Timer presets">
+        <button type="button" class="workspace-timer-chip" data-timer-mins="1">1 min</button>
+        <button type="button" class="workspace-timer-chip" data-timer-mins="5">5 mins</button>
+        <button type="button" class="workspace-timer-chip" data-timer-mins="15">15 mins</button>
+        <button type="button" class="workspace-timer-chip" data-timer-mins="30">30 mins</button>
+        <button type="button" class="workspace-timer-chip" data-timer-mins="60">1 hour</button>
+      </div>
+      <input id="workspace-event-timer-minutes" name="timerMinutes" type="number" min="1" max="43200" step="1" value="15" placeholder="Minutes" />
+    </div>
+
+    <div class="workspace-form-grid">
+      <div>
+        <label for="workspace-event-team">Share &amp; notify</label>
+        <select id="workspace-event-team" name="team">
+          <option value="">Only me (personal)</option>
+        </select>
+      </div>
+      <div>
+        <label for="workspace-event-notes">Notes (optional)</label>
+        <input id="workspace-event-notes" name="notes" maxlength="500" placeholder="Meeting link or agenda…" />
+      </div>
+    </div>
+
+    <p id="workspace-event-error" class="workspace-error" role="status" hidden></p>
+    <div id="workspace-event-existing-list" class="workspace-event-existing-list" hidden></div>
+
+    <div class="workspace-dialog-actions">
+      <button class="workspace-button workspace-secondary" type="button" data-event-cancel>Cancel</button>
+      <button class="workspace-button workspace-primary" type="submit">Schedule &amp; notify</button>
+    </div>
+  </form>
+</dialog>

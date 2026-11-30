@@ -11,13 +11,14 @@ const { logger } = require("../middleware/logger");
 const router = express.Router();
 
 // Configure multer for file uploads
+const avatarUploadDir = process.env.UPLOAD_PATH || path.join(__dirname, "../../uploads");
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    const uploadPath = process.env.UPLOAD_PATH || "./uploads";
-    if (!fs.existsSync(uploadPath)) {
-      fs.mkdirSync(uploadPath, { recursive: true });
+    if (!fs.existsSync(avatarUploadDir)) {
+      fs.mkdirSync(avatarUploadDir, { recursive: true });
     }
-    cb(null, uploadPath);
+    cb(null, avatarUploadDir);
   },
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
@@ -183,6 +184,14 @@ router.get(
         });
       }
 
+      const isSelf = String(user._id) === String(req.user._id);
+      if (!isSelf && user.settings?.privacy?.profileVisibility === false) {
+        return res.status(403).json({
+          success: false,
+          message: "This user's profile is private",
+        });
+      }
+
       res.json({
         success: true,
         data: { user },
@@ -269,11 +278,30 @@ router.put(
   }),
 );
 
+function deleteStoredAvatar(avatarUrl) {
+  if (!avatarUrl || typeof avatarUrl !== "string") return;
+  let candidatePath = null;
+  if (avatarUrl.startsWith("/api/files/")) {
+    candidatePath = path.join(avatarUploadDir, path.basename(avatarUrl));
+  } else if (avatarUrl.startsWith("./uploads/") || avatarUrl.startsWith("uploads/")) {
+    candidatePath = path.resolve(avatarUrl);
+  }
+  if (!candidatePath) return;
+  try {
+    if (fs.existsSync(candidatePath)) {
+      fs.unlinkSync(candidatePath);
+    }
+  } catch (error) {
+    logger.warn("Failed to delete old avatar file:", error.message);
+  }
+}
+
 // @route   PUT /api/users/profile/avatar
 // @desc    Update user avatar
 // @access  Private
 router.put(
   "/profile/avatar",
+  requireAuth,
   upload.single("avatar"),
   catchAsync(async (req, res) => {
     try {
@@ -285,18 +313,17 @@ router.put(
       }
 
       const user = await User.findById(req.user._id);
-
-      // Delete old avatar file if it exists
-      if (user.avatar && user.avatar.startsWith("./uploads/")) {
-        try {
-          fs.unlinkSync(user.avatar);
-        } catch (error) {
-          logger.warn("Failed to delete old avatar file:", error.message);
-        }
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
       }
 
-      // Update avatar path
-      user.avatar = req.file.path;
+      deleteStoredAvatar(user.avatar);
+
+      const avatarUrl = `/api/files/${req.file.filename}`;
+      user.avatar = avatarUrl;
       await user.save();
 
       logger.info(`User ${req.user.username} updated their avatar`);
@@ -310,6 +337,90 @@ router.put(
       logger.error("Update avatar error:", error);
       throw new AppError("Failed to update avatar", 500);
     }
+  }),
+);
+
+// @route   DELETE /api/users/profile/avatar
+// @desc    Remove user avatar
+// @access  Private
+router.delete(
+  "/profile/avatar",
+  requireAuth,
+  catchAsync(async (req, res) => {
+    try {
+      const user = await User.findById(req.user._id);
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
+      }
+
+      deleteStoredAvatar(user.avatar);
+      user.avatar = null;
+      await user.save();
+
+      res.json({
+        success: true,
+        message: "Avatar removed successfully",
+        data: { avatar: null },
+      });
+    } catch (error) {
+      logger.error("Delete avatar error:", error);
+      throw new AppError("Failed to remove avatar", 500);
+    }
+  }),
+);
+
+// @route   PUT /api/users/profile/preferences
+// @desc    Update notification and privacy preferences
+// @access  Private
+router.put(
+  "/profile/preferences",
+  requireAuth,
+  catchAsync(async (req, res) => {
+    const allowedNotifications = ["emailNotifications", "taskDeadlineReminders", "teamInvitationAlerts"];
+    const allowedPrivacy = ["showOnlineStatus", "allowDirectMessages", "profileVisibility"];
+    const notificationsInput = req.body?.notifications || {};
+    const privacyInput = req.body?.privacy || {};
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    if (!user.settings) user.settings = {};
+    if (!user.settings.notifications) user.settings.notifications = {};
+    if (!user.settings.privacy) user.settings.privacy = {};
+
+    for (const key of allowedNotifications) {
+      if (typeof notificationsInput[key] === "boolean") {
+        user.settings.notifications[key] = notificationsInput[key];
+      }
+    }
+    for (const key of allowedPrivacy) {
+      if (typeof privacyInput[key] === "boolean") {
+        user.settings.privacy[key] = privacyInput[key];
+      }
+    }
+
+    user.markModified("settings");
+    await user.save();
+
+    if (typeof privacyInput.showOnlineStatus === "boolean") {
+      try {
+        const { refreshUserOnlinePresence } = require("../app");
+        await refreshUserOnlinePresence?.(req.user._id);
+      } catch (e) {
+        logger.warn("Failed refreshing online presence:", e.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      message: "Preferences saved",
+      data: { settings: user.settings },
+    });
   }),
 );
 

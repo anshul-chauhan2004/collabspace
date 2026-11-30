@@ -19,10 +19,26 @@
         </li>
       <% }); %>
     </ul>
+
+    <div class="workspace-sidebar-group" id="workspace-channels-group" hidden>
+      <p class="workspace-sidebar-heading">Channels</p>
+      <ul class="workspace-sidebar-list" id="workspace-sidebar-channels" aria-label="Channels"></ul>
+    </div>
+
+    <div class="workspace-sidebar-group" id="workspace-dms-group" hidden>
+      <p class="workspace-sidebar-heading">Direct Messages</p>
+      <ul class="workspace-sidebar-list" id="workspace-sidebar-dms" aria-label="Direct messages"></ul>
+    </div>
   </nav>
   <details class="workspace-account" id="workspace-profile">
     <summary>
-      <span id="userAvatar" class="workspace-account-avatar" aria-hidden="true"><%= workspaceName.split(' ').slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase() %></span>
+      <span id="userAvatar" class="workspace-account-avatar" aria-hidden="true">
+        <% if (user?.avatar) { %>
+          <img src="<%= user.avatar %>" alt="<%= workspaceName %>" />
+        <% } else { %>
+          <%= workspaceName.split(' ').slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase() %>
+        <% } %>
+      </span>
       <span class="workspace-account-info">
         <span id="userName" class="workspace-account-name"><%= workspaceName %></span>
         <span class="workspace-account-role"><%= organiser ? 'Organiser' : 'Team Member' %> · <%= user?.isPro || user?.plan === 'pro' ? 'Pro' : 'Free' %></span>

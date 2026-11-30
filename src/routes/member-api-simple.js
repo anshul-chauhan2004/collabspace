@@ -110,7 +110,7 @@ router.get("/profile", authenticateSession, async (req, res) => {
     const userId = req.session.userId;
 
     const user = await User.findById(userId).select(
-      "firstName lastName email username phone avatar bio createdAt"
+      "firstName lastName email username phone avatar bio settings createdAt"
     );
 
     if (!user) {

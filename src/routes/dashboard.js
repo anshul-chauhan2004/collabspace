@@ -10,7 +10,15 @@ const Team = require("../models/Team");
 const Task = require("../models/Task");
 const User = require("../models/User");
 const Message = require("../models/Message");
+const DirectMessage = require("../models/DirectMessage");
 const TeamInvitation = require("../models/TeamInvitation");
+const ScheduledEvent = require("../models/ScheduledEvent");
+const {
+  postTeamEventMessage,
+  formatScheduledTime,
+  processDueTeamEvents,
+  scheduleServerTimerForEvent,
+} = require("../utils/scheduledEventNotifier");
 
 const router = express.Router();
 
@@ -35,6 +43,24 @@ function recentMentions(filter, limit) {
     .lean();
 }
 
+function recentActivityMessages(teamIds, limit) {
+  return Message.find({
+    team: { $in: teamIds },
+    isDeleted: false,
+    messageType: { $ne: "system" },
+  })
+    .select("team sender content messageType fileName createdAt")
+    .populate("team", "name")
+    .populate("sender", "firstName lastName username avatar")
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(limit)
+    .lean();
+}
+
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 router.get("/my-work", requireAuth, catchAsync(async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
   const { team } = req.query;
@@ -50,7 +76,10 @@ router.get("/my-work", requireAuth, catchAsync(async (req, res) => {
     return res.status(403).json({ success: false, message: "You no longer have access to this team" });
   }
 
-  const [tasks, mentions] = await Promise.all([
+  const includeMentions = req.query.includeMentions !== "false";
+  const includeActivity = req.query.includeActivity === "true";
+
+  const [tasks, mentions, activity] = await Promise.all([
     Task.find({
       team: { $in: teamIds },
       isArchived: { $ne: true },
@@ -61,14 +90,232 @@ router.get("/my-work", requireAuth, catchAsync(async (req, res) => {
       .populate("team", "name")
       .sort({ dueDate: 1, createdAt: -1 })
       .lean(),
-    req.query.includeMentions === "false" ? [] : recentMentions(mentionFilter(req.user, teamIds), 15),
+    includeMentions ? recentMentions(mentionFilter(req.user, teamIds), 15) : [],
+    includeActivity ? recentActivityMessages(teamIds, 6) : [],
   ]);
 
-  res.json({ success: true, data: { tasks, mentions } });
+  res.json({ success: true, data: { tasks, mentions, activity } });
+}));
+
+router.get("/search", requireAuth, catchAsync(async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const q = String(req.query.q || "").trim();
+  const teamIds = await Team.find({ members: req.user._id }).distinct("_id");
+  if (!q) {
+    const [recentTasks, joinedTeams, recentFiles] = await Promise.all([
+      Task.find({
+        team: { $in: teamIds },
+        isArchived: { $ne: true },
+        status: { $nin: ["completed", "cancelled"] },
+      })
+        .select("title team status priority dueDate")
+        .populate("team", "name")
+        .sort({ updatedAt: -1 })
+        .limit(5)
+        .lean(),
+      Team.find({ _id: { $in: teamIds } }).select("name description").sort({ updatedAt: -1 }).limit(5).lean(),
+      Message.find({
+        team: { $in: teamIds },
+        isDeleted: false,
+        messageType: { $in: ["file", "image"] },
+      })
+        .select("team sender content fileName fileUrl messageType createdAt")
+        .populate("team", "name")
+        .populate("sender", "firstName lastName username")
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+    ]);
+    return res.json({ success: true, data: { tasks: recentTasks, teams: joinedTeams, messages: [], files: recentFiles } });
+  }
+
+  const regex = new RegExp(escapeRegex(q), "i");
+  const [tasks, teams, messages, files] = await Promise.all([
+    Task.find({
+      team: { $in: teamIds },
+      isArchived: { $ne: true },
+      $or: [{ title: regex }, { description: regex }],
+    })
+      .select("title team status priority dueDate")
+      .populate("team", "name")
+      .sort({ updatedAt: -1 })
+      .limit(8)
+      .lean(),
+    Team.find({
+      _id: { $in: teamIds },
+      $or: [{ name: regex }, { description: regex }],
+    })
+      .select("name description")
+      .sort({ name: 1 })
+      .limit(6)
+      .lean(),
+    Message.find({
+      team: { $in: teamIds },
+      isDeleted: false,
+      content: regex,
+    })
+      .select("team sender content createdAt")
+      .populate("team", "name")
+      .populate("sender", "firstName lastName username")
+      .sort({ createdAt: -1 })
+      .limit(8)
+      .lean(),
+    Message.find({
+      team: { $in: teamIds },
+      isDeleted: false,
+      messageType: { $in: ["file", "image"] },
+      $or: [{ fileName: regex }, { content: regex }],
+    })
+      .select("team sender content fileName fileUrl messageType createdAt")
+      .populate("team", "name")
+      .populate("sender", "firstName lastName username")
+      .sort({ createdAt: -1 })
+      .limit(8)
+      .lean(),
+  ]);
+
+  res.json({ success: true, data: { tasks, teams, messages, files } });
+}));
+
+router.get("/files", requireAuth, catchAsync(async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  const teamIds = await Team.find({ members: req.user._id }).distinct("_id");
+  const files = await Message.find({
+    team: { $in: teamIds },
+    isDeleted: false,
+    messageType: { $in: ["file", "image"] },
+  })
+    .select("team sender content fileName fileUrl fileType fileSize messageType createdAt")
+    .populate("team", "name")
+    .populate("sender", "firstName lastName username")
+    .sort({ createdAt: -1 })
+    .limit(30)
+    .lean();
+
+  res.json({ success: true, data: { files } });
+}));
+
+router.get("/events", requireAuth, catchAsync(async (req, res) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  await processDueTeamEvents(req.io).catch((err) => {
+    console.error("Error processing due team events:", err);
+  });
+  const now = new Date();
+  const events = await ScheduledEvent.find({
+    participants: req.user._id,
+    dismissedBy: { $ne: req.user._id },
+    scheduledFor: { $gt: now },
+  })
+    .populate("team", "name")
+    .populate("user", "firstName lastName username")
+    .sort({ scheduledFor: 1 })
+    .limit(15)
+    .lean();
+
+  res.json({ success: true, data: { events, serverTime: now.toISOString() } });
+}));
+
+router.post("/events", requireAuth, catchAsync(async (req, res) => {
+  const title = String(req.body?.title || "").trim();
+  const notes = String(req.body?.notes || "").trim().slice(0, 500);
+  const mode = req.body?.mode === "timer" ? "timer" : "datetime";
+  const teamId = req.body?.team || null;
+
+  if (!title || title.length > 120) {
+    return res.status(400).json({ success: false, message: "Enter an event title (1-120 characters)." });
+  }
+
+  let scheduledFor;
+  if (mode === "timer") {
+    const minutes = Number(req.body?.timerMinutes);
+    const seconds = Number(req.body?.timerSeconds);
+    const totalMs = (Number.isFinite(minutes) ? minutes * 60000 : 0) + (Number.isFinite(seconds) ? seconds * 1000 : 0);
+    if (!Number.isFinite(totalMs) || totalMs < 5000 || totalMs > 30 * 24 * 60 * 60 * 1000) {
+      return res.status(400).json({ success: false, message: "Timer duration must be between 5 seconds and 30 days." });
+    }
+    scheduledFor = new Date(Date.now() + totalMs);
+  } else {
+    const parsed = Date.parse(req.body?.scheduledFor);
+    if (!Number.isFinite(parsed)) {
+      return res.status(400).json({ success: false, message: "Choose a valid date and time." });
+    }
+    if (parsed <= Date.now()) {
+      return res.status(400).json({ success: false, message: "Choose a future date and time." });
+    }
+    scheduledFor = new Date(parsed);
+  }
+
+  let participants = [req.user._id];
+  let validTeamId = null;
+  if (teamId) {
+    if (!isObjectIdOrHexString(teamId)) {
+      return res.status(400).json({ success: false, message: "Choose a valid team." });
+    }
+    const teamDoc = await Team.findOne({ _id: teamId, members: req.user._id }).select("members");
+    if (!teamDoc) {
+      return res.status(403).json({ success: false, message: "You do not belong to the selected team." });
+    }
+    validTeamId = teamDoc._id;
+    participants = teamDoc.members;
+  }
+
+  const event = await ScheduledEvent.create({
+    title,
+    notes,
+    user: req.user._id,
+    team: validTeamId,
+    participants,
+    scheduledFor,
+    mode,
+  });
+
+  let teamMessage = null;
+  if (validTeamId) {
+    const announce = `📅 Scheduled "${title}" for ${formatScheduledTime(scheduledFor)}${notes ? ` — ${notes}` : ""}`;
+    teamMessage = await postTeamEventMessage({
+      teamId: validTeamId,
+      senderId: req.user._id,
+      content: announce,
+      io: req.io,
+    }).catch((err) => {
+      console.error("Error posting schedule announcement to team chat:", err);
+      return null;
+    });
+    scheduleServerTimerForEvent(event, req.io);
+  }
+
+  const populated = await ScheduledEvent.findById(event._id)
+    .populate("team", "name")
+    .populate("user", "firstName lastName username")
+    .lean();
+
+  res.status(201).json({ success: true, data: { event: populated, teamMessage } });
+}));
+
+router.delete("/events/:id", requireAuth, catchAsync(async (req, res) => {
+  const { id } = req.params;
+  if (!isObjectIdOrHexString(id)) {
+    return res.status(400).json({ success: false, message: "Invalid event ID." });
+  }
+  const event = await ScheduledEvent.findOne({ _id: id, participants: req.user._id });
+  if (!event) {
+    return res.status(404).json({ success: false, message: "Event not found." });
+  }
+  const isCreator = String(event.user) === String(req.user._id);
+  const isFuture = event.scheduledFor.getTime() > Date.now();
+  if (isCreator && isFuture) {
+    await ScheduledEvent.deleteOne({ _id: event._id });
+  } else {
+    await ScheduledEvent.updateOne({ _id: event._id }, { $addToSet: { dismissedBy: req.user._id } });
+  }
+  res.json({ success: true });
 }));
 
 router.get("/inbox", requireAuth, catchAsync(async (req, res) => {
   res.setHeader("Cache-Control", "private, no-store");
+  await processDueTeamEvents(req.io).catch((err) => {
+    console.error("Error processing due team events:", err);
+  });
   const asOf = new Date();
   const user = req.user;
   const teamIds = await Team.find({ members: user._id }).distinct("_id");
@@ -77,6 +324,11 @@ router.get("/inbox", requireAuth, catchAsync(async (req, res) => {
   const incoming = { ...pending, invitedUser: user._id };
   const sent = { ...pending, invitedBy: user._id, type: "request" };
   const unseen = { $gt: user.inboxSeenAt || new Date(0), $lte: asOf };
+  const dueRemindersFilter = {
+    participants: user._id,
+    dismissedBy: { $ne: user._id },
+    scheduledFor: { $lte: asOf },
+  };
   const loadRequests = (query) => TeamInvitation.find(query)
     .select("team invitedBy message type createdAt")
     .populate("team", "name")
@@ -84,21 +336,54 @@ router.get("/inbox", requireAuth, catchAsync(async (req, res) => {
     .sort({ createdAt: -1 })
     .lean();
 
-  const [recent, received, requested, unreadMentions, unreadRequests] = await Promise.all([
+  const notifications = user.settings?.notifications || {};
+  const privacy = user.settings?.privacy || {};
+  const wantDeadlines = notifications.taskDeadlineReminders !== false;
+  const wantInviteAlerts = notifications.teamInvitationAlerts !== false;
+  const allowDms = privacy.allowDirectMessages !== false;
+
+  const [recent, rawReceived, requested, rawReminders, rawDirectMessages, unreadMentions, rawUnreadRequests, rawUnreadReminders, rawUnreadDms] = await Promise.all([
     recentMentions(mentions, 30),
-    loadRequests(incoming),
+    wantInviteAlerts ? loadRequests(incoming) : Promise.resolve([]),
     loadRequests(sent),
+    wantDeadlines
+      ? ScheduledEvent.find(dueRemindersFilter)
+          .select("title notes team user scheduledFor mode createdAt")
+          .populate("team", "name")
+          .populate("user", "firstName lastName username")
+          .sort({ scheduledFor: -1 })
+          .limit(20)
+          .lean()
+      : Promise.resolve([]),
+    allowDms
+      ? DirectMessage.find({
+          recipient: user._id,
+          isDeleted: false,
+          createdAt: { $lte: asOf },
+        })
+          .select("sender content fileName messageType readAt createdAt")
+          .populate("sender", "firstName lastName username avatar")
+          .sort({ createdAt: -1 })
+          .limit(20)
+          .lean()
+      : Promise.resolve([]),
     Message.countDocuments({ ...mentions, createdAt: unseen }),
-    TeamInvitation.countDocuments({ ...incoming, createdAt: unseen }),
+    wantInviteAlerts ? TeamInvitation.countDocuments({ ...incoming, createdAt: unseen }) : Promise.resolve(0),
+    wantDeadlines ? ScheduledEvent.countDocuments({ ...dueRemindersFilter, scheduledFor: unseen }) : Promise.resolve(0),
+    allowDms
+      ? DirectMessage.countDocuments({ recipient: user._id, isDeleted: false, readAt: null, createdAt: unseen })
+      : Promise.resolve(0),
   ]);
 
   res.json({ success: true, data: {
     asOf,
     seenAt: user.inboxSeenAt || null,
-    unread: unreadMentions + unreadRequests,
+    unread: unreadMentions + rawUnreadRequests + rawUnreadReminders + rawUnreadDms,
     mentions: recent,
-    incoming: received,
+    incoming: rawReceived,
     sent: requested,
+    reminders: rawReminders,
+    directMessages: rawDirectMessages,
   } });
 }));
 

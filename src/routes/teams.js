@@ -315,9 +315,75 @@ router.get(
         });
       }
 
+      const rawMembers = await Team.findById(req.params.id)
+        .select("members")
+        .populate("members", "username firstName lastName avatar lastSeen settings")
+        .lean();
+      let liveIo = null;
+      try {
+        liveIo = require("../app").io;
+      } catch {}
+      const onlineThreshold = Date.now() - 5 * 60 * 1000;
+      const memberMetaMap = new Map(
+        (rawMembers?.members || []).filter(Boolean).map((m) => {
+          const isSelf = String(m._id) === String(req.user._id);
+          const privacy = m.settings?.privacy || {};
+          const showsOnline = isSelf || privacy.showOnlineStatus !== false;
+          const roomSize = liveIo?.sockets?.adapter?.rooms?.get(`user_${m._id}`)?.size || 0;
+          const isOnline = Boolean(
+            showsOnline && (liveIo ? roomSize > 0 : (m.lastSeen && new Date(m.lastSeen).getTime() >= onlineThreshold)),
+          );
+          return [
+            String(m._id),
+            {
+              visible: isSelf || privacy.profileVisibility !== false,
+              showOnlineStatus: showsOnline,
+              online: isOnline,
+              lastSeen: showsOnline ? (m.lastSeen || null) : null,
+            },
+          ];
+        }),
+      );
+      const sanitizedTeam = team.toObject();
+      sanitizedTeam.members = (sanitizedTeam.members || []).filter(Boolean).map((member) => {
+        const meta = memberMetaMap.get(String(member._id)) || {
+          visible: true,
+          showOnlineStatus: true,
+          online: false,
+          lastSeen: null,
+        };
+        const base = meta.visible
+          ? member
+          : {
+              _id: member._id,
+              firstName: member.firstName,
+              lastName: member.lastName,
+              username: "Private",
+              avatar: null,
+              profileHidden: true,
+            };
+        return {
+          ...base,
+          showOnlineStatus: meta.showOnlineStatus,
+          online: meta.online,
+          lastSeen: meta.lastSeen,
+        };
+      });
+      if (sanitizedTeam.admin) {
+        const adminMeta = memberMetaMap.get(String(sanitizedTeam.admin._id));
+        if (adminMeta && !adminMeta.visible) {
+          sanitizedTeam.admin = {
+            ...sanitizedTeam.admin,
+            username: "Private",
+            avatar: null,
+            profileHidden: true,
+          };
+        }
+      }
+
       res.json({
         success: true,
-        data: { team },
+        data: { team: sanitizedTeam },
       });
     } catch (error) {
       logger.error("Get team details error:", error);

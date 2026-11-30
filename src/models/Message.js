@@ -320,17 +320,18 @@ messageSchema.statics.createTaskUpdateMessage = async function (
   taskId,
   action,
   taskTitle,
+  customContent = null,
 ) {
   try {
     const actionMessages = {
       created: "created a new task",
       updated: "updated the task",
-      assigned: "assigned the task to",
+      assigned: "assigned the task",
       completed: "marked the task as completed",
       cancelled: "cancelled the task",
     };
 
-    const content = `${actionMessages[action] || "updated"} "${taskTitle}"`;
+    const content = customContent || `${actionMessages[action] || "updated"} "${taskTitle}"`;
 
     const message = new this({
       team: teamId,

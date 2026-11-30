@@ -30,7 +30,7 @@ const storage = multer.diskStorage({
 // File filter for security
 const fileFilter = (req, file, cb) => {
   // Allowed file types
-  const allowedTypes = /jpeg|jpg|png|gif|pdf|doc|docx|txt|mp3|mp4|wav|avi|mov/;
+  const allowedTypes = /jpeg|jpg|png|gif|webp|pdf|doc|docx|txt|mp3|mp4|wav|avi|mov/;
   const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
   const mimetype = allowedTypes.test(file.mimetype);
 
@@ -111,8 +111,8 @@ router.get("/files/:filename", authenticateSession, (req, res) => {
 
     // Set appropriate content type
     let contentType = "application/octet-stream";
-    if ([".jpg", ".jpeg", ".png", ".gif"].includes(fileExtension)) {
-      contentType = `image/${fileExtension.slice(1)}`;
+    if ([".jpg", ".jpeg", ".png", ".gif", ".webp"].includes(fileExtension)) {
+      contentType = `image/${fileExtension === ".jpg" ? "jpeg" : fileExtension.slice(1)}`;
     } else if (fileExtension === ".pdf") {
       contentType = "application/pdf";
     } else if ([".doc", ".docx"].includes(fileExtension)) {

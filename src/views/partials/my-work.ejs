@@ -1,8 +1,11 @@
 <section id="my-work-section" class="content-section workspace-home" aria-labelledby="workspace-title">
   <header class="workspace-heading">
-    <h1 id="workspace-title">My Work</h1>
+    <div>
+      <h1 id="workspace-title">My Work</h1>
+      <p class="workspace-heading-subtitle">Your assigned tasks, deadlines, and team shortcuts in one place.</p>
+    </div>
     <div class="workspace-heading-actions">
-      <button id="workspace-refresh" class="workspace-button workspace-secondary" type="button" hidden>Refresh</button>
+      <button id="workspace-refresh" class="workspace-button workspace-secondary workspace-btn-sm" type="button" hidden>Refresh</button>
     </div>
   </header>
   <p id="workspace-feedback" class="workspace-feedback" role="status">Loading your work…</p>
@@ -16,12 +19,98 @@
     <% } %>
   </section>
   <div id="workspace-grid" hidden>
-    <div class="workspace-work-filters" id="workspace-work-filters" role="group" aria-label="Filter open tasks">
-      <button class="workspace-button workspace-secondary" type="button" data-work-period="all" aria-pressed="true">All open <span id="workspace-count-all"></span></button>
-      <button class="workspace-button workspace-secondary" type="button" data-work-period="overdue" aria-pressed="false">Overdue <span id="workspace-count-overdue"></span></button>
-      <button class="workspace-button workspace-secondary" type="button" data-work-period="today" aria-pressed="false">Today <span id="workspace-count-today"></span></button>
-      <button class="workspace-button workspace-secondary" type="button" data-work-period="upcoming" aria-pressed="false">Upcoming <span id="workspace-count-upcoming"></span></button>
+    <div class="workspace-stats-grid" aria-label="Work summary">
+      <div class="workspace-stat-card">
+        <span class="workspace-stat-label">Open tasks</span>
+        <strong class="workspace-stat-value" id="workspace-stat-open">0</strong>
+        <span class="workspace-stat-hint">Across your teams</span>
+      </div>
+      <div class="workspace-stat-card" id="workspace-stat-today-card">
+        <span class="workspace-stat-label">Due today <span class="workspace-kpi-pill" id="workspace-stat-today-pill" hidden>0</span></span>
+        <strong class="workspace-stat-value" id="workspace-stat-today">0</strong>
+        <span class="workspace-stat-hint">Scheduled for today</span>
+      </div>
+      <div class="workspace-stat-card" id="workspace-stat-overdue-card">
+        <span class="workspace-stat-label">Overdue</span>
+        <strong class="workspace-stat-value" id="workspace-stat-overdue">0</strong>
+        <span class="workspace-stat-hint">Needs attention</span>
+      </div>
+      <div class="workspace-stat-card">
+        <span class="workspace-stat-label">Active teams</span>
+        <strong class="workspace-stat-value" id="workspace-stat-teams">0</strong>
+        <span class="workspace-stat-hint">Workspaces joined</span>
+      </div>
     </div>
-    <div id="workspace-tasks" class="workspace-panel" aria-live="polite"></div>
+
+    <div class="workspace-home-layout">
+      <div class="workspace-home-main">
+        <section class="workspace-panel workspace-focus-card" aria-labelledby="workspace-focus-heading">
+          <div class="workspace-focus-head">
+            <h2 id="workspace-focus-heading">Your Focus for Today</h2>
+            <div class="workspace-work-filters" id="workspace-work-filters" role="group" aria-label="Filter tasks">
+              <button class="workspace-filter-chip" type="button" data-work-period="focus" aria-pressed="true">Focus</button>
+              <button class="workspace-filter-chip" type="button" data-work-period="all" aria-pressed="false">All <span id="workspace-count-all"></span></button>
+              <button class="workspace-filter-chip" type="button" data-work-period="today" aria-pressed="false">Today <span id="workspace-count-today"></span></button>
+              <button class="workspace-filter-chip" type="button" data-work-period="overdue" aria-pressed="false">Overdue <span id="workspace-count-overdue"></span></button>
+              <button class="workspace-filter-chip" type="button" data-work-period="upcoming" aria-pressed="false" hidden>Upcoming <span id="workspace-count-upcoming"></span></button>
+            </div>
+          </div>
+          <div id="workspace-tasks" class="workspace-focus-list" aria-live="polite"></div>
+          <button type="button" id="workspace-add-task-trigger" class="workspace-add-task-prompt">
+            <span aria-hidden="true">+</span>
+            <span>Add task…</span>
+          </button>
+        </section>
+
+        <section class="workspace-panel workspace-activity-card" aria-labelledby="workspace-activity-heading">
+          <div class="workspace-panel-card-head">
+            <h2 id="workspace-activity-heading">Recent Activity</h2>
+            <a class="workspace-inline-link" href="?view=inbox">View all</a>
+          </div>
+          <div id="workspace-activity-feed" class="workspace-activity-feed" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <aside class="workspace-home-aside" aria-label="Workspace shortcuts">
+        <div class="workspace-aside-card">
+          <div class="workspace-panel-heading">
+            <h2>Active Teams</h2>
+            <a class="workspace-inline-link" href="?view=teams">View all</a>
+          </div>
+          <div id="workspace-home-teams" class="workspace-home-teams"></div>
+        </div>
+
+        <div class="workspace-aside-card">
+          <div class="workspace-panel-heading">
+            <h2>Upcoming Events</h2>
+            <button type="button" id="workspace-add-event-btn" class="workspace-inline-link workspace-inline-btn">+ Schedule</button>
+          </div>
+          <div id="workspace-upcoming-event" class="workspace-upcoming-event"></div>
+        </div>
+
+        <div class="workspace-aside-card">
+          <div class="workspace-panel-heading">
+            <h2>Quick Actions</h2>
+          </div>
+          <div class="workspace-quick-actions-row">
+            <% if (organiser) { %>
+              <button class="workspace-quick-pill" type="button" onclick="openCreateTeamModal()">
+                <span aria-hidden="true">+</span>
+                <span>Create Team</span>
+              </button>
+            <% } else { %>
+              <a class="workspace-quick-pill" href="?view=teams">
+                <span aria-hidden="true">+</span>
+                <span>Browse Teams</span>
+              </a>
+            <% } %>
+            <button class="workspace-quick-pill" type="button" id="workspace-shared-files-btn">
+              <span aria-hidden="true">📁</span>
+              <span>Shared Files</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
   </div>
 </section>

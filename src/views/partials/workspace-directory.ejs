@@ -1,14 +1,36 @@
 <section id="teams-section" class="content-section" style="display: none" aria-labelledby="workspace-teams-title">
   <header class="workspace-heading">
-    <h1 id="workspace-teams-title">Teams</h1>
-    <% if (organiser) { %>
-      <button class="workspace-button workspace-primary" type="button" onclick="openCreateTeamModal()">Create team</button>
-    <% } %>
+    <div>
+      <h1 id="workspace-teams-title">Teams</h1>
+      <p class="workspace-heading-subtitle">Select a team to jump into chat, manage tasks, or coordinate with members.</p>
+    </div>
+    <div class="workspace-heading-actions">
+      <div class="workspace-search-wrap">
+        <input
+          id="workspace-team-search"
+          class="workspace-search-input"
+          type="search"
+          placeholder="Filter teams…"
+          aria-label="Filter teams by name"
+        />
+      </div>
+      <% if (organiser) { %>
+        <button class="workspace-button workspace-primary" type="button" onclick="openCreateTeamModal()">+ Create team</button>
+      <% } %>
+    </div>
   </header>
+
+  <div class="workspace-directory-toolbar">
+    <div class="workspace-directory-summary" id="workspace-directory-summary">Loading teams…</div>
+  </div>
+
   <div id="workspace-team-list" class="workspace-team-list" aria-live="polite"></div>
+
   <% if (!organiser) { %>
     <section class="workspace-discovery" aria-labelledby="workspace-discovery-title">
-      <h2 id="workspace-discovery-title">Find a team</h2>
+      <div class="workspace-panel-heading">
+        <h2 id="workspace-discovery-title">Find a team</h2>
+      </div>
       <div id="available-teams-grid" class="teams-grid"></div>
     </section>
   <% } %>

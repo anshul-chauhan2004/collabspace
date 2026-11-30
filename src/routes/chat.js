@@ -2,11 +2,13 @@ const express = require("express");
 const { isObjectIdOrHexString } = require("mongoose");
 const { body, validationResult } = require("express-validator");
 const Message = require("../models/Message");
+const DirectMessage = require("../models/DirectMessage");
 const Team = require("../models/Team");
 const User = require("../models/User");
 const { catchAsync, AppError } = require("../middleware/errorHandler");
 const { authenticateSession } = require("../middleware/auth");
 const { logger } = require("../middleware/logger");
+const { processDueTeamEvents } = require("../utils/scheduledEventNotifier");
 
 const router = express.Router();
 
@@ -58,13 +60,37 @@ router.get(
       const teams = await Team.find({
         members: req.user._id,
       })
-        .populate("members", "username email avatar")
+        .populate("members", "firstName lastName username email avatar lastSeen settings")
         .sort({ updatedAt: -1 });
 
+      const onlineThreshold = Date.now() - 5 * 60 * 1000;
+      const selfAllowDirectMessages = req.user.settings?.privacy?.allowDirectMessages !== false;
       const conversations = teams.map((team) => {
-        const onlineMembers = team.members.filter(
-          (member) => member.isOnline || false, // Assuming we track online status
-        ).length;
+        const memberList = (team.members || []).filter(Boolean).map((member) => {
+          const isSelf = String(member._id) === String(req.user._id);
+          const privacy = member.settings?.privacy || {};
+          const showsOnline = isSelf || privacy.showOnlineStatus !== false;
+          const profileVisible = isSelf || privacy.profileVisibility !== false;
+          const roomSize = req.io?.sockets?.adapter?.rooms?.get(`user_${member._id}`)?.size || 0;
+          const isOnline = Boolean(
+            showsOnline && (req.io ? roomSize > 0 : (member.lastSeen && new Date(member.lastSeen).getTime() >= onlineThreshold)),
+          );
+          return {
+            id: member._id,
+            name:
+              [member.firstName, member.lastName].filter(Boolean).join(" ") ||
+              member.username ||
+              "Member",
+            username: profileVisible ? (member.username || "") : "Private",
+            avatar: profileVisible ? (member.avatar || null) : null,
+            online: isOnline,
+            showOnlineStatus: showsOnline,
+            lastSeen: showsOnline ? (member.lastSeen || null) : null,
+            allowDirectMessages: selfAllowDirectMessages && privacy.allowDirectMessages !== false,
+            profileHidden: !profileVisible,
+          };
+        });
+        const onlineMembers = memberList.filter((m) => m.online).length;
 
         return {
           id: team._id,
@@ -75,7 +101,8 @@ router.get(
           avatar: team.avatar || null,
           lastMessage: null, // We'll fetch this separately if needed
           members: team.members.length,
-          onlineMembers: onlineMembers,
+          memberList,
+          onlineMembers,
           unreadCount: 0, // TODO: Implement unread count logic
           lastActivity: team.updatedAt,
         };
@@ -118,6 +145,10 @@ router.get(
       });
     }
 
+    await processDueTeamEvents(req.io).catch((err) => {
+      logger.error("Error processing due team events in chat:", err);
+    });
+
     const scope = {
       team: conversationId,
       isDeleted: false,
@@ -135,14 +166,18 @@ router.get(
         return res.status(404).json({ success: false, message: "The original message is unavailable" });
       }
       const [earlier, later] = await Promise.all([
-        withSenders(Message.find({ ...scope, $or: [
-          { createdAt: { $lt: target.createdAt } },
-          { createdAt: target.createdAt, _id: { $lt: target._id } },
-        ] }).sort({ createdAt: -1, _id: -1 }).limit(24)),
-        withSenders(Message.find({ ...scope, $or: [
-          { createdAt: { $gt: target.createdAt } },
-          { createdAt: target.createdAt, _id: { $gt: target._id } },
-        ] }).sort({ createdAt: 1, _id: 1 }).limit(25)),
+        withSenders(Message.find({
+          ...scope, $or: [
+            { createdAt: { $lt: target.createdAt } },
+            { createdAt: target.createdAt, _id: { $lt: target._id } },
+          ]
+        }).sort({ createdAt: -1, _id: -1 }).limit(24)),
+        withSenders(Message.find({
+          ...scope, $or: [
+            { createdAt: { $gt: target.createdAt } },
+            { createdAt: target.createdAt, _id: { $gt: target._id } },
+          ]
+        }).sort({ createdAt: 1, _id: 1 }).limit(25)),
       ]);
       messages = [...earlier.reverse(), target, ...later];
     } else {
@@ -554,6 +589,189 @@ router.get(
         message: "Error fetching team members",
       });
     }
+  }),
+);
+
+function buildDmKey(userA, userB) {
+  return [String(userA), String(userB)].sort().join("_");
+}
+
+function formatDmUser(u) {
+  if (!u) return { _id: null, username: "Former member", firstName: "Former", lastName: "member", avatar: null };
+  return {
+    _id: u._id,
+    username: u.username,
+    firstName: u.firstName || u.username || "",
+    lastName: u.lastName || "",
+    avatar: u.avatar || null,
+    lastSeen: u.lastSeen || null,
+  };
+}
+
+function formatDmMessage(msg) {
+  return {
+    _id: msg._id,
+    isDirectMessage: true,
+    conversationKey: msg.conversationKey,
+    content: msg.content,
+    messageType: msg.messageType,
+    sender: formatDmUser(msg.sender),
+    recipient: formatDmUser(msg.recipient),
+    createdAt: msg.createdAt,
+    timestamp: new Date(msg.createdAt).toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }),
+    fileName: msg.fileName,
+    fileType: msg.fileType,
+    fileSize: msg.fileSize,
+    fileUrl: msg.fileUrl,
+  };
+}
+
+async function verifyDmParticipant(currentUserId, peerId) {
+  if (!isObjectIdOrHexString(peerId)) {
+    return { errorStatus: 400, errorMessage: "Choose a valid teammate" };
+  }
+  if (String(currentUserId) === String(peerId)) {
+    return { errorStatus: 400, errorMessage: "Cannot open a direct message with yourself" };
+  }
+  const peer = await User.findById(peerId).select("firstName lastName username avatar lastSeen role settings");
+  if (!peer) {
+    return { errorStatus: 404, errorMessage: "User not found" };
+  }
+  const sharedTeam = await Team.exists({ members: { $all: [currentUserId, peer._id] } });
+  const key = buildDmKey(currentUserId, peer._id);
+  const existingThread = sharedTeam ? true : await DirectMessage.exists({ conversationKey: key });
+  if (!sharedTeam && !existingThread) {
+    return { errorStatus: 403, errorMessage: "You can only direct message people in your teams" };
+  }
+  return { peer, key };
+}
+
+// @route   GET /api/chat/dm/:userId
+// @desc    Get 1-on-1 direct message history with a teammate
+// @access  Private
+router.get(
+  "/dm/:userId",
+  authenticateSession,
+  catchAsync(async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    const check = await verifyDmParticipant(req.user._id, req.params.userId);
+    if (check.errorStatus) {
+      return res.status(check.errorStatus).json({ success: false, message: check.errorMessage });
+    }
+    const { peer, key } = check;
+    const raw = await DirectMessage.find({ conversationKey: key, isDeleted: false })
+      .populate("sender", "username firstName lastName avatar lastSeen")
+      .populate("recipient", "username firstName lastName avatar lastSeen")
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(80)
+      .lean();
+
+    await DirectMessage.updateMany(
+      { conversationKey: key, recipient: req.user._id, readAt: null },
+      { $set: { readAt: new Date() } },
+    );
+
+    const peerPrivacy = peer.settings?.privacy || {};
+    const selfAllowDm = req.user.settings?.privacy?.allowDirectMessages !== false;
+    const peerAllowDm = peerPrivacy.allowDirectMessages !== false;
+    const canMessage = selfAllowDm && peerAllowDm;
+    const blockedReason = !peerAllowDm
+      ? "This teammate has disabled direct messages."
+      : !selfAllowDm
+        ? "Turn on 'Allow direct messages' in Settings to send or receive direct messages."
+        : "";
+    const showsOnline = peerPrivacy.showOnlineStatus !== false;
+    const profileVisible = peerPrivacy.profileVisibility !== false;
+
+    const onlineThreshold = Date.now() - 5 * 60 * 1000;
+    const peerRoomSize = req.io?.sockets?.adapter?.rooms?.get(`user_${peer._id}`)?.size || 0;
+    const isOnline = Boolean(
+      showsOnline && (req.io ? peerRoomSize > 0 : (peer.lastSeen && new Date(peer.lastSeen).getTime() >= onlineThreshold)),
+    );
+    const displayName = [peer.firstName, peer.lastName].filter(Boolean).join(" ") || peer.username || "Member";
+
+    res.json({
+      success: true,
+      recipient: {
+        id: peer._id,
+        name: displayName,
+        username: profileVisible ? peer.username : "Private",
+        avatar: profileVisible ? (peer.avatar || null) : null,
+        role: peer.role,
+        online: isOnline,
+        showOnlineStatus: showsOnline,
+        lastSeen: showsOnline ? (peer.lastSeen || null) : null,
+        canMessage,
+        blockedReason,
+      },
+      messages: raw.reverse().map(formatDmMessage),
+    });
+  }),
+);
+
+// @route   POST /api/chat/dm
+// @desc    Send a 1-on-1 direct message to a teammate
+// @access  Private
+router.post(
+  "/dm",
+  authenticateSession,
+  catchAsync(async (req, res) => {
+    const { recipientId, content = "", messageType = "text", fileName, fileType, fileSize, fileUrl } = req.body || {};
+    if (req.user.settings?.privacy?.allowDirectMessages === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Enable 'Allow direct messages' in Settings to send direct messages.",
+      });
+    }
+    const check = await verifyDmParticipant(req.user._id, recipientId);
+    if (check.errorStatus) {
+      return res.status(check.errorStatus).json({ success: false, message: check.errorMessage });
+    }
+    const { peer, key } = check;
+    if (peer.settings?.privacy?.allowDirectMessages === false) {
+      return res.status(403).json({
+        success: false,
+        message: "This teammate has disabled direct messages.",
+      });
+    }
+    const trimmed = String(content).trim();
+    if (!["file", "image"].includes(messageType) && (!trimmed || trimmed.length > 2000)) {
+      return res.status(400).json({ success: false, message: "Message must be between 1 and 2000 characters" });
+    }
+    if (messageType === "file" && (!fileName || !fileUrl)) {
+      return res.status(400).json({ success: false, message: "File name and URL are required" });
+    }
+
+    const dm = await DirectMessage.create({
+      conversationKey: key,
+      participants: [req.user._id, peer._id].sort((a, b) => String(a).localeCompare(String(b))),
+      sender: req.user._id,
+      recipient: peer._id,
+      content: trimmed,
+      messageType: ["text", "file", "image"].includes(messageType) ? messageType : "text",
+      fileName,
+      fileType,
+      fileSize,
+      fileUrl,
+    });
+
+    await dm.populate("sender", "username firstName lastName avatar lastSeen");
+    await dm.populate("recipient", "username firstName lastName avatar lastSeen");
+
+    const formatted = formatDmMessage(dm);
+    if (req.io) {
+      req.io.to(`user_${peer._id}`).emit("new dm", formatted);
+      req.io.to(`user_${req.user._id}`).emit("new dm", formatted);
+    }
+
+    res.status(201).json({
+      success: true,
+      message: formatted,
+    });
   }),
 );
 

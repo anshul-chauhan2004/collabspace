@@ -192,7 +192,15 @@ app.use(
 );
 app.use("/api/upload", uploadRoutes);
 app.use("/api", uploadRoutes); // This will handle /api/files/:filename
-app.use("/api/dashboard", dashboardLimiter, dashboardRoutes);
+app.use(
+  "/api/dashboard",
+  dashboardLimiter,
+  (req, res, next) => {
+    req.io = io;
+    next();
+  },
+  dashboardRoutes
+);
 app.use("/api/member", require("./routes/member-api-simple"));
 app.use("/api/invitations", require("./routes/invitations"));
 app.use("/api/payments", paymentRoutes);
@@ -435,13 +443,34 @@ function removeUserFromTeam(teamId, userId) {
   }
 }
 
-function updateOnlineCount(teamId) {
-  const onlineCount = teamUsers.has(teamId) ? teamUsers.get(teamId).size : 0;
+async function updateOnlineCount(teamId) {
+  const userIds = teamUsers.has(teamId) ? [...teamUsers.get(teamId)] : [];
+  let onlineCount = userIds.length;
+  if (onlineCount > 0) {
+    try {
+      onlineCount = await User.countDocuments({
+        _id: { $in: userIds },
+        "settings.privacy.showOnlineStatus": { $ne: false },
+      });
+    } catch {
+      onlineCount = userIds.length;
+    }
+  }
   io.to(`team-${teamId}`).emit("onlineCountUpdate", {
     teamId,
     count: onlineCount,
   });
   logger.logger.info(`Team ${teamId} online count: ${onlineCount}`);
+}
+
+async function refreshUserOnlinePresence(userId) {
+  const target = String(userId || "");
+  if (!target) return;
+  for (const [teamId, members] of teamUsers.entries()) {
+    if (members.has(target)) {
+      await updateOnlineCount(teamId);
+    }
+  }
 }
 
 // Helper to emit updated summary to organiser sockets
@@ -531,7 +560,18 @@ async function initializeServer() {
     const actualPort = useHTTPS ? HTTPS_PORT : HTTP_PORT;
 
     if (process.env.NODE_ENV !== "test") {
+      const { processDueTeamEvents } = require("./utils/scheduledEventNotifier");
+      const dueEventPoller = setInterval(() => {
+        processDueTeamEvents(io).catch((err) => {
+          logger.logger.error("Due team event poller error:", err);
+        });
+      }, 15000);
+      if (typeof dueEventPoller.unref === "function") dueEventPoller.unref();
+
       server.listen(actualPort, () => {
+        processDueTeamEvents(io).catch((err) => {
+          logger.logger.error("Initial due team event check error:", err);
+        });
         const serverURL = sslManager.getServerURL(actualPort);
         logger.logger.info(`🚀 Server running on ${serverURL}`);
         logger.logger.info(
@@ -713,6 +753,14 @@ function setupSocketHandlers() {
       socket.to(`team-${data.teamId}`).emit("user stopped typing", data);
     });
 
+    socket.on("dm typing", (data) => {
+      if (data?.recipientId) socket.to(`user_${data.recipientId}`).emit("dm user typing", data);
+    });
+
+    socket.on("dm stop typing", (data) => {
+      if (data?.recipientId) socket.to(`user_${data.recipientId}`).emit("dm user stopped typing", data);
+    });
+
     // Handle task updates
     socket.on("task update", (data) => {
       socket.to(`team-${data.teamId}`).emit("task updated", data);
@@ -783,4 +831,5 @@ module.exports = {
   server,
   io,
   emitOrganiserSummary,
+  refreshUserOnlinePresence,
 };
