@@ -1,0 +1,7 @@
+<header class="account-header account-container">
+  <a class="landing-brand" href="/" aria-label="CollabSpace home">
+    <span class="landing-brand-mark" aria-hidden="true"><%- include("logo") %></span>
+    <span>CollabSpace</span>
+  </a>
+  <a class="account-header-link" href="<%= payment ? "/#pricing" : "/help" %>"><%= payment ? "Back to pricing" : "Help center" %></a>
+</header>

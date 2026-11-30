@@ -1,0 +1,17 @@
+<% const home = currentPath === "/" ? "" : "/"; %>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="landing-header landing-container">
+  <a class="landing-brand" href="/" aria-label="CollabSpace home">
+    <span class="landing-brand-mark" aria-hidden="true"><%- include("logo") %></span>
+    <span>CollabSpace</span>
+  </a>
+  <nav class="landing-nav" aria-label="Main navigation">
+    <a href="<%= home %>#features">Features</a>
+    <a href="<%= home %>#pricing">Pricing</a>
+    <a href="<%= home %>#about">About</a>
+  </nav>
+  <div class="landing-header-actions">
+    <a class="landing-sign-in" href="/login">Sign in</a>
+    <a class="landing-button landing-button-primary" href="/register">Get started</a>
+  </div>
+</header>

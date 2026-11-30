@@ -1,9 +1,12 @@
 const rateLimit = require("express-rate-limit");
 
+const loopbackAddresses = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
+
 // General API rate limiter
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // Limit each IP to 100 requests per windowMs
+  // Local development often has several tabs and test clients sharing one address.
+  max: (req) => process.env.NODE_ENV === "development" && loopbackAddresses.has(req.socket.remoteAddress) ? 600 : 100,
   message: {
     error: "Too many requests from this IP, please try again later.",
     retryAfter: "15 minutes",

@@ -1,0 +1,27 @@
+<section id="my-work-section" class="content-section workspace-home" aria-labelledby="workspace-title">
+  <header class="workspace-heading">
+    <h1 id="workspace-title">My Work</h1>
+    <div class="workspace-heading-actions">
+      <button id="workspace-refresh" class="workspace-button workspace-secondary" type="button" hidden>Refresh</button>
+    </div>
+  </header>
+  <p id="workspace-feedback" class="workspace-feedback" role="status">Loading your work…</p>
+  <section class="workspace-first-team" id="workspace-first-team" hidden aria-labelledby="workspace-first-team-title">
+    <h2 id="workspace-first-team-title"><%= organiser ? "Create your first team" : "Join a team" %></h2>
+    <p><%= organiser ? "Give your team a place to chat, assign work, and stay on top of what’s next." : "Find a team to request access, or open an invitation in your Inbox." %></p>
+    <% if (organiser) { %>
+      <button class="workspace-button workspace-primary" type="button" onclick="openCreateTeamModal()">Create team</button>
+    <% } else { %>
+      <a class="workspace-button workspace-primary" href="?view=teams">Find a team</a>
+    <% } %>
+  </section>
+  <div id="workspace-grid" hidden>
+    <div class="workspace-work-filters" id="workspace-work-filters" role="group" aria-label="Filter open tasks">
+      <button class="workspace-button workspace-secondary" type="button" data-work-period="all" aria-pressed="true">All open <span id="workspace-count-all"></span></button>
+      <button class="workspace-button workspace-secondary" type="button" data-work-period="overdue" aria-pressed="false">Overdue <span id="workspace-count-overdue"></span></button>
+      <button class="workspace-button workspace-secondary" type="button" data-work-period="today" aria-pressed="false">Today <span id="workspace-count-today"></span></button>
+      <button class="workspace-button workspace-secondary" type="button" data-work-period="upcoming" aria-pressed="false">Upcoming <span id="workspace-count-upcoming"></span></button>
+    </div>
+    <div id="workspace-tasks" class="workspace-panel" aria-live="polite"></div>
+  </div>
+</section>

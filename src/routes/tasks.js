@@ -112,6 +112,10 @@ const validateTaskCreation = [
     .optional()
     .isMongoId()
     .withMessage("Valid user ID is required for assignment"),
+  body("sourceMessage")
+    .optional()
+    .isMongoId()
+    .withMessage("Valid source message ID is required"),
   body("priority")
     .optional()
     .isIn(["low", "medium", "high", "urgent"])
@@ -291,22 +295,15 @@ router.get(
         total = await Task.countDocuments(query);
       } else {
         // Get tasks for user
+        const teamIds = await Team.find({ members: req.user._id }).distinct("_id");
+        options.memberTeams = teamIds;
         tasks = await Task.findByUser(req.user._id, options)
           .sort(sort)
           .skip(skip)
           .limit(parseInt(limit));
 
         // Get total count
-        const query = {
-          $or: [{ assignedTo: req.user._id }, { createdBy: req.user._id }],
-          isArchived: false,
-        };
-
-        if (status) query.status = status;
-        if (team) query.team = team;
-        if (assignedTo) query.assignedTo = assignedTo;
-
-        total = await Task.countDocuments(query);
+        total = await Task.countDocuments(Task.forUser(req.user._id, options));
       }
 
       res.json({
@@ -436,6 +433,8 @@ router.post(
         title,
         description,
         team,
+        assignedTo,
+        sourceMessage,
         priority,
         dueDate,
         estimatedHours,
@@ -451,12 +450,33 @@ router.post(
         });
       }
 
+      if (assignedTo && !teamDoc.members.includes(assignedTo)) {
+        return res.status(400).json({
+          success: false,
+          message: "Choose an assignee who belongs to this team",
+        });
+      }
+
+      if (sourceMessage && !(await Message.exists({
+        _id: sourceMessage,
+        team: teamDoc._id,
+        isDeleted: false,
+        messageType: { $in: ["text", "file", "image"] },
+      }))) {
+        return res.status(404).json({
+          success: false,
+          message: "The original message is no longer available in this team",
+        });
+      }
+
       // Create new task
       const task = new Task({
         title,
         description,
-        team,
+        team: teamDoc._id,
         createdBy: req.user._id,
+        assignedTo,
+        sourceMessage,
         priority,
         dueDate,
         estimatedHours,
@@ -465,12 +485,23 @@ router.post(
 
       await task.save();
 
-      // Update team stats
-      await teamDoc.updateTaskStats();
+      // A stats refresh can be retried independently of the saved task.
+      try {
+        await teamDoc.updateTaskStats();
+      } catch (error) {
+        logger.warn("Failed to refresh task stats:", error.message);
+      }
 
-      // Populate task data for response
-      await task.populate("team", "name");
-      await task.populate("createdBy", "username firstName lastName avatar");
+      // Keep the successful create response if related display data is unavailable.
+      try {
+        await task.populate([
+          { path: "team", select: "name" },
+          { path: "createdBy", select: "username firstName lastName avatar" },
+          ...(assignedTo ? [{ path: "assignedTo", select: "username firstName lastName avatar" }] : []),
+        ]);
+      } catch (error) {
+        logger.warn("Failed to load related task data:", error.message);
+      }
 
       // Create system message for task creation
       try {
@@ -523,6 +554,7 @@ router.get(
       const task = await Task.findById(req.params.id)
         .populate("team", "name members")
         .populate("createdBy", "username firstName lastName avatar")
+        .populate("assignedTo", "username firstName lastName avatar")
         .populate("comments.author", "username firstName lastName avatar")
         .populate("timeLogs.user", "username firstName lastName avatar");
 
@@ -635,6 +667,24 @@ router.put(
       }
 
       const updateData = req.body;
+
+      const movingTeam = updateData.team && String(task.team._id) !== updateData.team;
+      if (task.sourceMessage && movingTeam) {
+        return res.status(400).json({
+          success: false,
+          message: "Tasks created from chat stay in the team that owns the conversation",
+        });
+      }
+      const assignedTo = updateData.assignedTo || task.assignedTo;
+      if (updateData.assignedTo || (movingTeam && assignedTo)) {
+        const targetTeam = movingTeam ? await Team.findById(updateData.team) : task.team;
+        if (!targetTeam?.members.includes(assignedTo)) {
+          return res.status(400).json({
+            success: false,
+            message: "Choose an assignee who belongs to the task's team",
+          });
+        }
+      }
 
       // Remove undefined fields
       Object.keys(updateData).forEach(
@@ -854,6 +904,7 @@ router.delete(
 // @access  Private
 router.post(
   "/:id/assign",
+  requireAuth,
   [body("userId").isMongoId().withMessage("Valid user ID is required")],
   catchAsync(async (req, res) => {
     try {
@@ -881,7 +932,7 @@ router.post(
       }
 
       // Check if user has access to this task
-      if (!task.team.members.includes(req.user._id)) {
+      if (!task.team?.members.includes(req.user._id)) {
         return res.status(403).json({
           success: false,
           message: "You do not have access to this task",
@@ -897,7 +948,8 @@ router.post(
       }
 
       // Assign task
-      await task.assignTo(userId);
+      task.assignedTo = userId;
+      await task.save();
 
       // Create system message for task assignment
       try {

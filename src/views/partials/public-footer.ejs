@@ -1,0 +1,30 @@
+<% const home = currentPath === "/" ? "" : "/"; %>
+<footer class="landing-footer">
+  <div class="landing-container">
+    <div class="landing-footer-content">
+      <a class="landing-brand" href="/" aria-label="CollabSpace home">
+        <span class="landing-brand-mark" aria-hidden="true"><%- include("logo") %></span>
+        <span>CollabSpace</span>
+      </a>
+      <nav class="landing-footer-nav" aria-label="Footer navigation">
+        <% const groups = [
+          ["Product", [["Features", home + "#features"], ["Pricing", home + "#pricing"], ["Security", "/security"], ["Enterprise", "/enterprise"]]],
+          ["Company", [["About", home + "#about"], ["Careers", "/careers"], ["Blog", "/blog"], ["Contact", "/contact"]]],
+          ["Resources", [["Documentation", "/docs"], ["Help Center", "/help"], ["Guides", "/guides"], ["API", "/api"]]],
+          ["Legal", [["Privacy", "/privacy"], ["Terms", "/terms"], ["Status", "/status"]]],
+        ]; %>
+        <% groups.forEach(([group, links]) => { %>
+          <div>
+            <h2><%= group %></h2>
+            <ul>
+              <% links.forEach(([name, href]) => { %>
+                <li><a href="<%= href %>"<% if (href === currentPath) { %> aria-current="page"<% } %>><%= name %></a></li>
+              <% }); %>
+            </ul>
+          </div>
+        <% }); %>
+      </nav>
+    </div>
+    <p class="landing-copyright">© <%= new Date().getFullYear() %> CollabSpace</p>
+  </div>
+</footer>

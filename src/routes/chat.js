@@ -1,4 +1,5 @@
 const express = require("express");
+const { isObjectIdOrHexString } = require("mongoose");
 const { body, validationResult } = require("express-validator");
 const Message = require("../models/Message");
 const Team = require("../models/Team");
@@ -68,6 +69,8 @@ router.get(
         return {
           id: team._id,
           name: team.name,
+          description: team.description,
+          canManage: req.user.role === "Organiser" && String(team.admin) === String(req.user._id),
           type: "group",
           avatar: team.avatar || null,
           lastMessage: null, // We'll fetch this separately if needed
@@ -100,7 +103,7 @@ router.get(
   authenticateSession,
   catchAsync(async (req, res) => {
     const { conversationId } = req.params;
-    const { page = 1, limit = 50 } = req.query;
+    const { page = 1, limit = 50, message } = req.query;
 
     // Check if user has access to this conversation
     const team = await Team.findOne({
@@ -115,29 +118,54 @@ router.get(
       });
     }
 
-    const messages = await Message.find({
+    const scope = {
       team: conversationId,
       isDeleted: false,
-    })
+    };
+    const withSenders = (query) => query
       .populate("sender", "username firstName lastName avatar email lastSeen")
-      .populate("replyTo.sender", "username firstName lastName avatar lastSeen")
-      .sort({ createdAt: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit);
+      .populate("replyTo.sender", "username firstName lastName avatar lastSeen");
+    let messages;
+    if (message !== undefined) {
+      if (!isObjectIdOrHexString(message)) {
+        return res.status(400).json({ success: false, message: "Invalid message link" });
+      }
+      const target = await withSenders(Message.findOne({ ...scope, _id: message }));
+      if (!target) {
+        return res.status(404).json({ success: false, message: "The original message is unavailable" });
+      }
+      const [earlier, later] = await Promise.all([
+        withSenders(Message.find({ ...scope, $or: [
+          { createdAt: { $lt: target.createdAt } },
+          { createdAt: target.createdAt, _id: { $lt: target._id } },
+        ] }).sort({ createdAt: -1, _id: -1 }).limit(24)),
+        withSenders(Message.find({ ...scope, $or: [
+          { createdAt: { $gt: target.createdAt } },
+          { createdAt: target.createdAt, _id: { $gt: target._id } },
+        ] }).sort({ createdAt: 1, _id: 1 }).limit(25)),
+      ]);
+      messages = [...earlier.reverse(), target, ...later];
+    } else {
+      const recent = await withSenders(Message.find(scope))
+        .sort({ createdAt: -1, _id: -1 })
+        .limit(limit * 1)
+        .skip((page - 1) * limit);
+      messages = recent.reverse();
+    }
 
-    const formattedMessages = messages.reverse().map((message) => {
+    const formattedMessages = messages.map((message) => {
+      const sender = message.sender;
       return {
         _id: message._id,
         content: message.content,
         messageType: message.messageType,
         sender: {
-          _id: message.sender._id,
-          username: message.sender.username,
-          firstName: message.sender.firstName,
-          lastName: message.sender.lastName,
-          avatar:
-            message.sender.avatar ||
-            `https://ui-avatars.com/api/?name=${message.sender.username}&background=7B61FF&color=fff`,
+          _id: sender?._id,
+          username: sender?.username || "Former member",
+          firstName: sender?.firstName || "Former",
+          lastName: sender?.lastName || "member",
+          avatar: sender?.avatar || (sender &&
+            `https://ui-avatars.com/api/?name=${sender.username}&background=7B61FF&color=fff`),
         },
         createdAt: message.createdAt,
         updatedAt: message.updatedAt,
@@ -166,10 +194,7 @@ router.get(
       pagination: {
         page: parseInt(page),
         limit: parseInt(limit),
-        total: await Message.countDocuments({
-          team: conversationId,
-          isDeleted: false,
-        }),
+        total: await Message.countDocuments(scope),
       },
     });
   }),

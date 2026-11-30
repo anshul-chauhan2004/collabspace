@@ -44,11 +44,11 @@ body {
   text-decoration: none;
 }
 
-.navbar-brand svg {
+.navbar-brand .collabspace-logo {
   transition: transform var(--transition-base);
 }
 
-.navbar-brand:hover svg {
+.navbar-brand:hover .collabspace-logo {
   transform: scale(1.05);
 }
 

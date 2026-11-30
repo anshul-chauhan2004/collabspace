@@ -1,0 +1,38 @@
+<% const workspaceName = [user?.firstName, user?.lastName].filter(Boolean).join(' ') || user?.username || (organiser ? 'Organiser' : 'Team Member'); %>
+<aside id="workspace-sidebar" class="sidebar" data-organiser="<%= organiser %>">
+  <a class="workspace-brand" href="?view=my-work" aria-label="CollabSpace My Work">
+    <span class="workspace-brand-mark" aria-hidden="true"><%- include("logo") %></span>
+    <span>CollabSpace</span>
+  </a>
+  <nav class="workspace-nav" aria-label="Workspace">
+    <% const sections = [
+      ["my-work", "My Work"],
+      ["teams", "Teams"],
+      ["inbox", "Inbox"],
+    ]; %>
+    <ul class="nav-menu">
+      <% sections.forEach(([section, label]) => { %>
+        <li class="nav-item">
+          <a href="?view=<%= section %>" class="nav-link<%= section === 'my-work' ? ' active' : '' %>" data-section="<%= section %>"<% if (section === 'my-work') { %> aria-current="page"<% } %>>
+            <%= label %><% if (section === 'inbox') { %><span class="workspace-inbox-badge" id="workspace-inbox-count" hidden></span><% } %>
+          </a>
+        </li>
+      <% }); %>
+    </ul>
+  </nav>
+  <details class="workspace-account" id="workspace-profile">
+    <summary>
+      <span id="userAvatar" class="workspace-account-avatar" aria-hidden="true"><%= workspaceName.split(' ').slice(0, 2).map(part => part.charAt(0)).join('').toUpperCase() %></span>
+      <span class="workspace-account-info">
+        <span id="userName" class="workspace-account-name"><%= workspaceName %></span>
+        <span class="workspace-account-role"><%= organiser ? 'Organiser' : 'Team Member' %> · <%= user?.isPro || user?.plan === 'pro' ? 'Pro' : 'Free' %></span>
+      </span>
+      <span aria-hidden="true">⌃</span>
+    </summary>
+    <div class="workspace-profile-links">
+      <a href="?view=settings" id="workspace-settings-link">Settings</a>
+      <a href="/logout" onclick="event.preventDefault(); logout()">Sign out</a>
+    </div>
+  </details>
+</aside>
+<div id="workspace-backdrop" class="workspace-backdrop" aria-hidden="true" hidden></div>

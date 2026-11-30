@@ -6,6 +6,7 @@ const { catchAsync, AppError } = require("../middleware/errorHandler");
 const logger = require("../middleware/logger");
 const { authenticateSession } = require("../middleware/auth");
 const { verifyIdToken } = require("../config/firebase");
+const { checkoutSeats, checkoutReturn } = require("../config/plans");
 
 const router = express.Router();
 
@@ -255,6 +256,7 @@ router.post(
       } else if (user.role === "Team Member") {
         redirectUrl = "/member-dashboard";
       }
+      redirectUrl = checkoutReturn(req.body.next, req.body.seats) || redirectUrl;
 
       res.json({
         success: true,
@@ -406,14 +408,19 @@ router.post(
   "/web-login",
   validateLogin,
   catchAsync(async (req, res) => {
+    const checkoutPath = checkoutReturn(req.body.next, req.body.seats);
+    const renderFailure = (error) => res.render("auth/login", {
+      title: "Sign in - CollabSpace",
+      checkoutPath,
+      seats: checkoutSeats(req.body.seats),
+      prefillEmail: typeof req.body.email === "string" ? req.body.email : "",
+      error,
+    });
     try {
       // Check for validation errors
       const errors = validationResult(req);
       if (!errors.isEmpty()) {
-        return res.render("auth/login", {
-          error: "Please provide valid login credentials",
-          title: "Login - CollabSpace",
-        });
+        return renderFailure("Please provide valid login credentials");
       }
 
       const { email, password, rememberMe } = req.body;
@@ -422,27 +429,17 @@ router.post(
       const user = await User.findOne({ email }).select("+password");
 
       if (!user) {
-        return res.render("auth/login", {
-          error: "Invalid email or password",
-          title: "Login - CollabSpace",
-        });
+        return renderFailure("Invalid email or password");
       }
 
       // Check if account is locked
       if (user.isLocked()) {
-        return res.render("auth/login", {
-          error:
-            "Account is temporarily locked due to multiple failed login attempts. Please try again later.",
-          title: "Login - CollabSpace",
-        });
+        return renderFailure("Account is temporarily locked due to multiple failed login attempts. Please try again later.");
       }
 
       // Check if account is active
       if (!user.isActive) {
-        return res.render("auth/login", {
-          error: "Account is deactivated",
-          title: "Login - CollabSpace",
-        });
+        return renderFailure("Account is deactivated");
       }
 
       // Verify password
@@ -452,10 +449,7 @@ router.post(
         // Increment login attempts
         await user.incLoginAttempts();
 
-        return res.render("auth/login", {
-          error: "Invalid email or password",
-          title: "Login - CollabSpace",
-        });
+        return renderFailure("Invalid email or password");
       }
 
       // Reset login attempts on successful login
@@ -505,7 +499,9 @@ router.post(
       );
 
       // Redirect based on role
-      if (user.role === "Organiser") {
+      if (checkoutPath) {
+        res.redirect(checkoutPath);
+      } else if (user.role === "Organiser") {
         res.redirect("/organiser-dashboard");
       } else if (user.role === "Team Member") {
         res.redirect("/member-dashboard");
@@ -514,10 +510,7 @@ router.post(
       }
     } catch (error) {
       logger.logger.error("Web login error:", error);
-      res.render("auth/login", {
-        error: "Login failed. Please try again.",
-        title: "Login - CollabSpace",
-      });
+      renderFailure("Login failed. Please try again.");
     }
   }),
 );

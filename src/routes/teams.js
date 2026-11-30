@@ -2,6 +2,7 @@ const express = require("express");
 const { body, validationResult } = require("express-validator");
 const Team = require("../models/Team");
 const User = require("../models/User");
+const { FREE_TEAM_LIMIT } = require("../config/plans");
 const { catchAsync, AppError } = require("../middleware/errorHandler");
 const {
   requireAuth,
@@ -213,16 +214,16 @@ router.post(
           admin: req.user._id,
           isActive: true,
         });
-        if (adminTeamsCount >= 3) {
+        if (adminTeamsCount >= FREE_TEAM_LIMIT) {
           return res.status(402).json({
             success: false,
             message:
-              "Free plan limit reached. Upgrade to Pro to create more than 3 teams.",
+              `Free plan limit reached. Upgrade to Pro to create more than ${FREE_TEAM_LIMIT} teams.`,
             action: {
               type: "upgrade_required",
               url: "/payment",
               currentTeams: adminTeamsCount,
-              limit: 3,
+              limit: FREE_TEAM_LIMIT,
             },
           });
         }

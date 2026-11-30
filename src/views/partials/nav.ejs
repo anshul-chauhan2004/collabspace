@@ -2,33 +2,7 @@
   <div class="container-fluid">
     <!-- Brand -->
     <a class="navbar-brand" href="/" aria-label="CollabSpace Home">
-      <svg width="32" height="32" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="me-2" aria-hidden="true">
-        <defs>
-          <linearGradient id="navLogoGradient1" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" style="stop-color:#43e97b"/>
-            <stop offset="50%" style="stop-color:#00f2fe"/>
-            <stop offset="100%" style="stop-color:#4facfe"/>
-          </linearGradient>
-          <linearGradient id="navLogoGradient2" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" style="stop-color:#00f2fe"/>
-            <stop offset="100%" style="stop-color:#667eea"/>
-          </linearGradient>
-          <linearGradient id="navLogoGradient3" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" style="stop-color:#667eea"/>
-            <stop offset="100%" style="stop-color:#764ba2"/>
-          </linearGradient>
-        </defs>
-        <!-- Outer hexagon -->
-        <path d="M25 20 L75 20 L90 50 L75 80 L25 80 L10 50 Z" fill="url(#navLogoGradient1)" opacity="0.9"/>
-        <!-- Inner C shape - top part -->
-        <path d="M35 30 L65 30 L70 35 L70 45 L50 45 L45 40 L45 35 L35 35 Z" fill="white"/>
-        <!-- Inner C shape - bottom part -->
-        <path d="M35 55 L45 55 L45 60 L50 65 L70 65 L70 55 L65 50 L35 50 Z" fill="white"/>
-        <!-- 3D effect - right side -->
-        <path d="M75 20 L80 15 L80 45 L90 50 L80 55 L80 85 L75 80 L90 50 Z" fill="url(#navLogoGradient2)" opacity="0.8"/>
-        <!-- 3D effect - bottom -->
-        <path d="M25 80 L75 80 L80 85 L30 85 L25 80 Z" fill="url(#navLogoGradient3)" opacity="0.7"/>
-      </svg>
+      <span class="me-2"><%- include("logo") %></span>
       <span>CollabSpace</span>
     </a>
 

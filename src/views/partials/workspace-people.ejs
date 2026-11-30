@@ -1,0 +1,14 @@
+<section id="people-section" class="content-section" style="display: none" aria-labelledby="workspace-people-title">
+  <header class="workspace-panel-heading">
+    <h2 id="workspace-people-title">People</h2>
+    <% if (organiser) { %>
+      <div class="workspace-heading-actions" id="workspace-people-controls" hidden>
+        <button class="workspace-button workspace-secondary" type="button" id="workspace-edit-team">Edit team</button>
+        <button class="workspace-button workspace-secondary" type="button" id="workspace-manage-people">Manage access</button>
+        <button class="workspace-button workspace-primary" type="button" id="workspace-invite-people">Invite people</button>
+        <button class="workspace-button workspace-secondary workspace-danger" type="button" id="workspace-delete-team">Delete team</button>
+      </div>
+    <% } %>
+  </header>
+  <div class="workspace-panel" id="workspace-people-list" aria-live="polite"></div>
+</section>

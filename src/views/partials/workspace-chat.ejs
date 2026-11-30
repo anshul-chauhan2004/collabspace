@@ -1,0 +1,34 @@
+<section id="chat-section" class="content-section workspace-chat" aria-labelledby="workspace-chat-title" style="display: none">
+  <header class="workspace-heading workspace-chat-heading">
+    <h2 id="workspace-chat-title">Chat</h2>
+    <div class="chat-controls">
+      <div class="online-indicator"><span id="onlineCount">0</span> online</div>
+    </div>
+  </header>
+  <div id="workspace-chat-status" role="status"></div>
+  <div class="chat-container">
+    <div class="chat-messages" id="chatMessages">
+      <div class="chat-welcome">
+        <h3>Team chat</h3>
+        <p>Select a team to see its messages.</p>
+      </div>
+    </div>
+    <div class="typing-indicator" id="typingIndicator" style="display: none">
+      <div class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+      <span class="typing-text">Someone is typing…</span>
+    </div>
+    <div class="chat-input-container">
+      <div class="chat-input-wrapper">
+        <button type="button" id="attachFileBtn" class="chat-action-btn inline" title="Attach file" aria-label="Attach file">
+          <span aria-hidden="true">+</span>
+        </button>
+        <input type="text" id="messageInput" class="chat-input" aria-label="Message" placeholder="Write a message…" disabled />
+        <button type="button" id="emojiBtn" class="chat-action-btn inline" title="Emoji" aria-label="Insert emoji">
+          <span aria-hidden="true">☺</span>
+        </button>
+        <button type="button" id="sendButton" class="send-button" disabled>Send</button>
+      </div>
+      <input type="file" id="fileInput" hidden accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt" />
+    </div>
+  </div>
+</section>

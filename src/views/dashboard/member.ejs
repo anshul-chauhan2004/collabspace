@@ -3190,184 +3190,28 @@
         }
       }
     </style>
+    <%- include("../partials/favicon") %>
+    <link rel="stylesheet" href="/public/css/workspace.css" />
+    <script defer src="/public/js/workspace.js"></script>
   </head>
-  <body>
+  <body class="workspace-page">
     <div class="dashboard-container">
       <!-- Sidebar -->
-      <aside class="sidebar">
-        <div class="sidebar-header">
-          <div class="brand-section">
-            <div class="brand-icon">
-              <svg
-                width="32"
-                height="32"
-                viewBox="0 0 100 100"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <defs>
-                  <linearGradient
-                    id="logoGradient1"
-                    x1="0%"
-                    y1="0%"
-                    x2="100%"
-                    y2="100%"
-                  >
-                    <stop offset="0%" style="stop-color: #43e97b" />
-                    <stop offset="50%" style="stop-color: #00f2fe" />
-                    <stop offset="100%" style="stop-color: #4facfe" />
-                  </linearGradient>
-                  <linearGradient
-                    id="logoGradient2"
-                    x1="0%"
-                    y1="0%"
-                    x2="100%"
-                    y2="100%"
-                  >
-                    <stop offset="0%" style="stop-color: #00f2fe" />
-                    <stop offset="100%" style="stop-color: #667eea" />
-                  </linearGradient>
-                  <linearGradient
-                    id="logoGradient3"
-                    x1="0%"
-                    y1="0%"
-                    x2="100%"
-                    y2="100%"
-                  >
-                    <stop offset="0%" style="stop-color: #667eea" />
-                    <stop offset="100%" style="stop-color: #764ba2" />
-                  </linearGradient>
-                </defs>
-                <!-- Outer hexagon -->
-                <path
-                  d="M25 20 L75 20 L90 50 L75 80 L25 80 L10 50 Z"
-                  fill="url(#logoGradient1)"
-                  opacity="0.9"
-                />
-                <!-- Inner C shape - top part -->
-                <path
-                  d="M35 30 L65 30 L70 35 L70 45 L50 45 L45 40 L45 35 L35 35 Z"
-                  fill="white"
-                />
-                <!-- Inner C shape - bottom part -->
-                <path
-                  d="M35 55 L45 55 L45 60 L50 65 L70 65 L70 55 L65 50 L35 50 Z"
-                  fill="white"
-                />
-                <!-- 3D effect - right side -->
-                <path
-                  d="M75 20 L80 15 L80 45 L90 50 L80 55 L80 85 L75 80 L90 50 Z"
-                  fill="url(#logoGradient2)"
-                  opacity="0.8"
-                />
-                <!-- 3D effect - bottom -->
-                <path
-                  d="M25 80 L75 80 L80 85 L30 85 L25 80 Z"
-                  fill="url(#logoGradient3)"
-                  opacity="0.7"
-                />
-              </svg>
-            </div>
-            <h2 class="brand-name">CollabSpace</h2>
-          </div>
-          <div class="user-section">
-            <div class="user-avatar" id="userAvatar">
-              <%= user && user.name ? user.name.charAt(0).toUpperCase() : 'M' %>
-              <% const isProUser = user && (user.isPro || (user.plan &&
-              user.plan.toLowerCase() === "pro")); %> <% if (isProUser) { %>
-              <div class="plan-indicator pro">
-                <i class="fas fa-crown"></i>
-              </div>
-              <% } else { %>
-              <div class="plan-indicator free">FREE</div>
-              <% } %>
-            </div>
-            <div class="user-info">
-              <h3 id="userName"><%= user ? user.name : 'Member' %></h3>
-              <span class="user-role">Team Member</span>
-              <% const currentPlanLabel = isProUser ? "Pro" : (user && user.plan
-              ? user.plan.charAt(0).toUpperCase() + user.plan.slice(1) :
-              "Free"); %>
-              <span class="user-plan-badge <%= isProUser ? 'pro' : 'free' %>">
-                <i class="fas <%= isProUser ? 'fa-crown' : 'fa-star' %>"></i>
-                <%= currentPlanLabel %> Plan
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <nav>
-          <ul class="nav-menu">
-            <li class="nav-item">
-              <a
-                href="javascript:void(0)"
-                class="nav-link active"
-                data-section="overview"
-              >
-                <i class="fas fa-chart-pie"></i>
-                Overview
-              </a>
-            </li>
-            <li class="nav-item">
-              <a
-                href="javascript:void(0)"
-                class="nav-link"
-                data-section="tasks"
-              >
-                <i class="fas fa-tasks"></i>
-                My Tasks
-              </a>
-            </li>
-            <li class="nav-item">
-              <a
-                href="javascript:void(0)"
-                class="nav-link"
-                data-section="teams"
-              >
-                <i class="fas fa-users"></i>
-                My Teams
-              </a>
-            </li>
-            <li class="nav-item">
-              <a
-                href="javascript:void(0)"
-                class="nav-link"
-                data-section="team-requests"
-              >
-                <i class="fas fa-user-plus"></i>
-                Team Requests
-              </a>
-            </li>
-            <li class="nav-item">
-              <a
-                href="javascript:void(0)"
-                class="nav-link"
-                data-section="settings"
-              >
-                <i class="fas fa-cog"></i>
-                Settings
-              </a>
-            </li>
-            <li class="nav-item">
-              <a href="javascript:void(0)" class="nav-link" onclick="logout()">
-                <i class="fas fa-sign-out-alt"></i>
-                Logout
-              </a>
-            </li>
-          </ul>
-        </nav>
-      </aside>
+      <%- include("../partials/workspace-nav", { organiser: false }) %>
 
       <!-- Main Content -->
       <main class="main-content">
+        <%- include("../partials/workspace-mobile-bar") %>
+        <%- include("../partials/my-work", { organiser: false }) %>
+        <%- include("../partials/workspace-team-header") %>
         <!-- Content Sections -->
-        <div id="overview-section" class="content-section active">
+        <div id="overview-section" class="content-section" style="display: none">
           <!-- Overview Header -->
           <div class="section-content">
             <div class="section-header" style="margin-bottom: var(--space-6)">
               <h2 class="section-title">
                 <i class="fas fa-tachometer-alt"></i>
-                Dashboard Overview
+                Overview
               </h2>
             </div>
           </div>
@@ -3417,26 +3261,22 @@
 
           <!-- Quick Actions -->
           <div class="quick-actions">
-            <div class="quick-action" onclick="showSection('tasks')">
+            <a class="quick-action" href="?view=tasks">
               <i class="fas fa-plus"></i>
               <h3>View Tasks</h3>
-              <p>Manage your assigned tasks</p>
-            </div>
-            <div class="quick-action" onclick="showSection('teams')">
+            </a>
+            <a class="quick-action" href="?view=teams">
               <i class="fas fa-users"></i>
-              <h3>Team Activity</h3>
-              <p>Check team updates and progress</p>
-            </div>
-            <div class="quick-action" onclick="showSection('chat')">
+              <h3>Browse Teams</h3>
+            </a>
+            <a class="quick-action" href="?view=chat">
               <i class="fas fa-comments"></i>
               <h3>Team Chat</h3>
-              <p>Communicate with team members</p>
-            </div>
-            <div class="quick-action" onclick="showSection('profile')">
+            </a>
+            <a class="quick-action" href="?view=settings">
               <i class="fas fa-user"></i>
-              <h3>My Profile</h3>
-              <p>Update your profile information</p>
-            </div>
+              <h3>Profile &amp; Settings</h3>
+            </a>
           </div>
 
           <!-- Invitations and Notifications -->
@@ -3456,7 +3296,7 @@
           <div class="section-content">
             <h2 class="section-title">
               <i class="fas fa-tasks"></i>
-              My Tasks
+              Tasks
             </h2>
             <div id="tasksContent">
               <div class="empty-state">
@@ -3468,177 +3308,13 @@
           </div>
         </div>
 
-        <!-- Teams Section -->
-        <div id="teams-section" class="content-section">
-          <div class="section-content">
-            <h2 class="section-title">
-              <i class="fas fa-users"></i>
-              My Teams
-            </h2>
-            <div id="teamsContent">
-              <div class="empty-state">
-                <i class="fas fa-users"></i>
-                <h3>Loading Teams...</h3>
-                <p>Please wait while we fetch your teams</p>
-              </div>
-            </div>
-          </div>
-        </div>
+        <%- include("../partials/workspace-directory", { organiser: false }) %>
 
-        <!-- Team Requests Section -->
-        <div id="team-requests-section" class="content-section">
-          <div class="section-content">
-            <h2 class="section-title">
-              <i class="fas fa-user-plus"></i>
-              Team Requests
-            </h2>
+      <%- include("../partials/workspace-people", { organiser: false }) %>
+        <%- include("../partials/workspace-inbox") %>
+        <div hidden><div id="pending-requests-list"></div><div id="teamsContent"></div></div>
 
-            <!-- Pending Requests Tab -->
-            <div class="requests-tabs">
-              <button
-                class="tab-btn active"
-                onclick="switchRequestTab('pending')"
-              >
-                <i class="fas fa-clock"></i>
-                Pending Requests
-              </button>
-              <button class="tab-btn" onclick="switchRequestTab('available')">
-                <i class="fas fa-search"></i>
-                Available Teams
-              </button>
-            </div>
-
-            <!-- Pending Requests Content -->
-            <div id="pending-requests-tab" class="tab-content active">
-              <div class="requests-header">
-                <div class="header-content">
-                  <h3>Your Pending Join Requests</h3>
-                  <p>
-                    Teams you've requested to join that are awaiting approval
-                  </p>
-                </div>
-              </div>
-              <div id="pending-requests-list">
-                <div class="empty-state">
-                  <i class="fas fa-clock"></i>
-                  <h3>Loading Pending Requests...</h3>
-                  <p>Please wait while we fetch your requests</p>
-                </div>
-              </div>
-            </div>
-
-            <!-- Available Teams Content -->
-            <div id="available-teams-tab" class="tab-content">
-              <div class="requests-header">
-                <div class="header-content">
-                  <h3>Available Teams</h3>
-                  <p>Teams you can request to join</p>
-                </div>
-              </div>
-              <div id="available-teams-grid" class="teams-grid">
-                <div class="empty-state">
-                  <i class="fas fa-search"></i>
-                  <h3>Loading Available Teams...</h3>
-                  <p>Please wait while we find teams you can join</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Chat Section -->
-        <div id="chat-section" class="content-section" style="display: block">
-          <div
-            class="section-content"
-            style="height: 98vh; display: flex; flex-direction: column"
-          >
-            <div class="section-header">
-              <h2 class="section-title">
-                <i class="fas fa-comments"></i>
-                Team Chat
-              </h2>
-              <div class="chat-controls">
-                <div class="online-indicator">
-                  <span id="onlineCount">0</span> online
-                </div>
-              </div>
-            </div>
-
-            <div
-              class="chat-container"
-              style="
-                flex: 1;
-                display: flex;
-                flex-direction: column;
-                min-height: 0;
-              "
-            >
-              <div
-                class="chat-messages"
-                id="chatMessages"
-                style="flex: 1; overflow-y: auto"
-              >
-                <div class="chat-welcome">
-                  <div class="welcome-icon">
-                    <i class="fas fa-comments"></i>
-                  </div>
-                  <h3>Welcome to Team Chat</h3>
-                  <p>
-                    Select a team above to start chatting with your team members
-                  </p>
-                </div>
-              </div>
-
-              <div
-                class="typing-indicator"
-                id="typingIndicator"
-                style="display: none"
-              >
-                <div class="typing-dots">
-                  <span></span>
-                  <span></span>
-                  <span></span>
-                </div>
-                <span class="typing-text">Someone is typing...</span>
-              </div>
-
-              <div class="chat-input-container" style="padding-bottom: 8px">
-                <div class="chat-input-wrapper">
-                  <button
-                    id="attachFileBtn"
-                    class="chat-action-btn inline"
-                    title="Attach file"
-                  >
-                    <i class="fas fa-paperclip"></i>
-                  </button>
-                  <input
-                    type="text"
-                    id="messageInput"
-                    class="chat-input"
-                    placeholder="Type your message..."
-                    disabled
-                  />
-                  <button
-                    id="emojiBtn"
-                    class="chat-action-btn inline"
-                    title="Emoji"
-                  >
-                    <i class="fas fa-smile"></i>
-                  </button>
-                  <button id="sendButton" class="send-button" disabled>
-                    <i class="fas fa-paper-plane"></i>
-                  </button>
-                </div>
-                <input
-                  type="file"
-                  id="fileInput"
-                  style="display: none"
-                  accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
+        <%- include("../partials/workspace-chat") %>
 
         <!-- Settings Section -->
         <div id="settings-section" class="content-section">
@@ -3671,7 +3347,7 @@
       // Global variables
       let memberSocket;
       let currentUser;
-      let currentSection = "overview";
+      let currentSection = "my-work";
       let teams = [];
     </script>
 
@@ -3706,7 +3382,7 @@
 
           if (userNameElement) {
             // Try different possible user name properties
-            const userName = user.name || user.firstName || user.username;
+            const userName = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.name || user.username;
             if (userName) {
               userNameElement.textContent = userName;
               console.log("Set username to:", userName); // Debug log
@@ -3720,8 +3396,8 @@
 
           // Update avatar with initials
           if (userAvatar) {
-            const userName = user.name || user.firstName || user.username;
-            const initials = userName ? userName.charAt(0).toUpperCase() : "M";
+            const userName = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.name || user.username;
+            const initials = userName ? userName.split(" ").slice(0, 2).map((part) => part.charAt(0)).join("").toUpperCase() : "M";
             userAvatar.textContent = initials;
             console.log("Set avatar initials to:", initials); // Debug log
           }
@@ -3738,14 +3414,6 @@
         // Always try to update user info to ensure it's displayed correctly
         updateUserInfo();
 
-        // Try to setup navigation first
-        try {
-          setupNavigation();
-          console.log("Navigation setup completed");
-        } catch (error) {
-          console.error("Error setting up navigation:", error);
-        }
-
         // Then initialize socket
         try {
           initializeSocket();
@@ -3754,39 +3422,7 @@
           console.error("Error initializing socket:", error);
         }
 
-        // Restore last open section
-        try {
-          const savedSection =
-            localStorage.getItem("memberCurrentSection") || "overview";
-          console.log("Attempting to show section:", savedSection);
-          showSection(savedSection);
-          if (savedSection === "teams") {
-            // Ensure chat is shown while Teams remains highlighted
-            showSection("chat");
-            document
-              .querySelectorAll(".nav-link")
-              .forEach((link) => link.classList.remove("active"));
-            const teamsLink = document.querySelector('[data-section="teams"]');
-            if (teamsLink) teamsLink.classList.add("active");
-          }
-          // Restore previously selected chat team if exists
-          const savedTeam = localStorage.getItem("memberCurrentChatTeam");
-          if (savedTeam) {
-            // Rejoin room and reload messages without resetting selection
-            switchChatTeam(savedTeam);
-          }
-        } catch (e) {
-          console.error("Error in section initialization:", e);
-          // Fallback to overview
-          showSection("overview");
-          const overviewLink = document.querySelector(
-            '[data-section="overview"]'
-          );
-          if (overviewLink) overviewLink.classList.add("active");
-        }
-
-        // Start auto-refresh for overview data
-        // startAutoRefresh(); // Disabled since overview sections were removed
+        workspace.start(showSection, switchChatTeam, { discover: loadAvailableTeams });
       });
 
       // Socket.IO initialization
@@ -3899,54 +3535,13 @@
         });
       }
 
-      // Navigation setup
-      function setupNavigation() {
-        console.log("Setting up navigation...");
-        const navLinks = document.querySelectorAll(".nav-link");
-        console.log("Found nav links:", navLinks.length);
-
-        navLinks.forEach((link) => {
-          link.addEventListener("click", function (e) {
-            e.preventDefault();
-            console.log("Nav link clicked:", this.dataset.section);
-
-            if (this.getAttribute("onclick")) {
-              console.log("Skipping link with onclick attribute");
-              return; // Skip logout link
-            }
-
-            const section = this.dataset.section;
-            if (section) {
-              console.log("Calling showSection with:", section);
-              showSection(section);
-            } else {
-              console.error("No section data found for link:", this);
-            }
-          });
-        });
-      }
-
       // Show specific section
       function showSection(sectionName) {
         try {
           console.log("Switching to section:", sectionName);
           currentSection = sectionName; // Track current section
 
-          // Persist current section
-          try {
-            localStorage.setItem("memberCurrentSection", sectionName);
-          } catch (e) {
-            console.warn("Could not save section to localStorage:", e);
-          }
-
-          // Update navigation active state
-          document.querySelectorAll(".nav-link").forEach((link) => {
-            link.classList.remove("active");
-            if (link.dataset.section === sectionName) {
-              link.classList.add("active");
-              console.log("Set active nav:", sectionName);
-            }
-          });
+          workspace.sectionChanged(sectionName);
 
           // Update content sections using direct style (more reliable)
           document.querySelectorAll(".content-section").forEach((section) => {
@@ -3957,7 +3552,7 @@
             sectionName + "-section"
           );
           if (activeSection) {
-            activeSection.style.display = "block";
+            activeSection.style.display = sectionName === "chat" ? "flex" : "block";
             console.log("Set active content:", sectionName);
           } else {
             console.error("Content section not found:", sectionName);
@@ -3992,6 +3587,7 @@
         }
 
         const sectionTitles = {
+          "my-work": { title: "My Work", subtitle: "Your open tasks and recent mentions" },
           overview: {
             title: "Dashboard Overview",
             subtitle: "Track your tasks and team activities",
@@ -4030,6 +3626,8 @@
 
         try {
           switch (sectionName) {
+            case "my-work":
+              break;
             case "overview":
               await loadOverviewData();
               break;
@@ -4037,16 +3635,15 @@
               await loadTasksData();
               break;
             case "teams":
-              await loadTeamsData();
+              await workspace.loadDirectory();
               break;
-            case "team-requests":
-              await loadTeamRequestsData();
+            case "inbox":
+              await workspace.refreshInbox();
+              break;
+            case "people":
+              await workspace.loadPeople();
               break;
             case "chat":
-              // Load teams first if not already loaded, then load chat
-              if (teams.length === 0) {
-                await loadTeamsData();
-              }
               loadChat();
               break;
             case "settings":
@@ -4191,17 +3788,14 @@
       // Load tasks data
       async function loadTasksData() {
         const tasksContent = document.getElementById("tasksContent");
+        const team = workspace.activeTeam();
         showLoadingState("tasksContent");
 
         try {
-          const response = await fetch("/api/member/tasks");
-          if (response.ok) {
-            const tasks = await response.json();
-            displayTasks(tasks);
-          } else {
-            throw new Error("Failed to fetch tasks");
-          }
+          const tasks = await workspace.readTeamTasks(team);
+          if (workspace.isTeamPanel("tasks", team?.id)) displayTasks(tasks);
         } catch (error) {
+          if (!workspace.isTeamPanel("tasks", team?.id)) return;
           console.error("Error loading tasks:", error);
           tasksContent.innerHTML = `
                     <div class="empty-state">
@@ -4242,7 +3836,7 @@
                                 )}</h4>
                                 <span class="task-status status-${
                                   task.status
-                                }">${task.status}</span>
+                                }">${workspace.statusLabel(task.status)}</span>
                             </div>
                             ${
                               task.description
@@ -4426,18 +4020,6 @@
             teams = await response.json();
             displayTeams(teams);
 
-            // If we're currently in chat section and no team is selected, auto-select first team
-            if (
-              currentSection === "chat" &&
-              !currentChatTeam &&
-              teams.length > 0
-            ) {
-              console.log(
-                "Teams loaded, auto-selecting first team for chat:",
-                teams[0]._id
-              );
-              switchChatTeam(teams[0]._id);
-            }
           } else {
             throw new Error("Failed to fetch teams");
           }
@@ -5502,12 +5084,11 @@
           }
 
           // Safe data extraction with fallbacks
-          const taskTitle = task.title || "Untitled Task";
+          const taskTitle = escapeHtml(task.title || "Untitled Task");
           const taskStatus = task.status || "todo";
           const taskPriority = task.priority || "medium";
-          const taskDescription =
-            task.description || "No description provided.";
-          const teamName = task.team?.name || "No team assigned";
+          const taskDescription = escapeHtml(task.description || "No description provided.");
+          const teamName = escapeHtml(task.team?.name || "No team assigned");
 
           // Safe creator name handling
           let creatorName = "Unknown";
@@ -5549,7 +5130,7 @@
                       </div>
                       <div class="info-item">
                         <label style="font-weight: 600; color: var(--color-gray-600); font-size: 0.875rem;">Created By</label>
-                        <p style="margin: 0.25rem 0 0 0; color: var(--color-gray-800);">${creatorName}</p>
+                        <p style="margin: 0.25rem 0 0 0; color: var(--color-gray-800);">${escapeHtml(creatorName)}</p>
                       </div>
                       <div class="info-item">
                         <label style="font-weight: 600; color: var(--color-gray-600); font-size: 0.875rem;">Due Date</label>
@@ -5577,6 +5158,10 @@
           `;
 
           showCustomModal(modalHtml);
+          if (task.sourceMessage && task.team?._id) {
+            const details = document.querySelector("#customModalOverlay .task-details-content");
+            details.append(workspace.sourceLink(task.team._id, task.sourceMessage));
+          }
           hideLoadingState("loadingOverlay");
         } catch (error) {
           console.error("Error fetching task details:", error);
@@ -5633,17 +5218,7 @@
       window.closeModal = closeCustomModal;
 
       function viewTeamChat(teamId) {
-        console.log("viewTeamChat called with teamId:", teamId);
-        // Switch to chat section and load team chat
-        showSection("chat");
-
-        // Setup chat listeners if not already done
-        if (!chatListenersInitialized) {
-          setupChatEventListeners();
-        }
-
-        // Directly switch to the specific team
-        switchChatTeam(teamId);
+        workspace.openChat(teamId);
       }
 
       async function loadTeamMessages(teamId) {
@@ -5800,42 +5375,19 @@
       }
 
       function loadChat() {
-        loadChatTeamSelects();
         setupChatEventListeners();
-
-        // Only auto-select first team if no team is currently selected AND we're not in the middle of switching
-        if (!currentChatTeam && teams && teams.length > 0) {
-          console.log("Auto-selecting first team for chat:", teams[0]._id);
-          switchChatTeam(teams[0]._id);
-        } else if (!currentChatTeam) {
-          // If no teams available, show welcome message
-          showChatWelcome();
-        } else {
-          console.log("Team already selected:", currentChatTeam);
-        }
-      }
-
-      function loadChatTeamSelects() {
-        // Team switching UI is hidden for members now
-        // But we can auto-select a team if available
-        if (teams && teams.length > 0 && !currentChatTeam) {
-          console.log("Auto-selecting first team:", teams[0]._id);
-          switchChatTeam(teams[0]._id);
-        }
+        workspace.activateChat();
       }
 
       function setupChatEventListeners() {
         if (chatListenersInitialized) {
           return;
         }
-        const chatTeamSelect = null; // hidden in UI
         const messageInput = document.getElementById("messageInput");
         const sendButton = document.getElementById("sendButton");
         const emojiBtn = document.getElementById("emojiBtn");
         const attachFileBtn = document.getElementById("attachFileBtn");
         const fileInput = document.getElementById("fileInput");
-
-        // team switcher removed
 
         if (messageInput) {
           messageInput.addEventListener("keypress", function (e) {
@@ -5883,21 +5435,21 @@
         chatListenersInitialized = true;
       }
 
-      function switchChatTeam(teamId) {
+      function switchChatTeam(teamId, messageId) {
         console.log("switchChatTeam called with teamId:", teamId);
 
         if (!teamId) {
           console.log("No teamId provided, clearing chat");
-          // Stop typing when clearing team selection
           stopTyping();
+          if (currentChatTeam && memberSocket) {
+            memberSocket.emit("leave team", { teamId: currentChatTeam, userId: currentUser._id });
+          }
+          workspace.readChat("");
           currentChatTeam = null;
           document.getElementById("messageInput").disabled = true;
           document.getElementById("sendButton").disabled = true;
           clearChatMessages();
-          showChatWelcome();
-          try {
-            localStorage.removeItem("memberCurrentChatTeam");
-          } catch (e) {}
+          workspace.showChatWelcome();
           return;
         }
 
@@ -5913,16 +5465,13 @@
         // Leave current team room
         if (currentChatTeam && memberSocket) {
           console.log("Leaving previous team room:", currentChatTeam);
-          memberSocket.emit("leave team", { teamId: currentChatTeam });
+          memberSocket.emit("leave team", { teamId: currentChatTeam, userId: currentUser._id });
         }
 
         // Clear previous team's messages before switching
         clearChatMessages();
 
         currentChatTeam = teamId;
-        try {
-          localStorage.setItem("memberCurrentChatTeam", teamId);
-        } catch (e) {}
 
         // Join new team room
         if (memberSocket) {
@@ -5959,57 +5508,16 @@
           console.error("Send button element not found");
         }
 
-        // Update chat header with team name
-        updateChatHeader(teamId);
-
         // Load chat messages for this team
-        loadChatMessages(teamId);
+        loadChatMessages(teamId, messageId);
       }
 
-      function updateChatHeader(teamId) {
-        const chatTitle = document.querySelector(
-          "#chat-section .section-title"
-        );
-        if (chatTitle && teams) {
-          const team = teams.find((t) => t._id === teamId);
-          if (team) {
-            chatTitle.innerHTML = `
-              <i class="fas fa-comments"></i>
-              Team Chat - ${escapeHtml(team.name)}
-            `;
-            console.log("Updated chat header for team:", team.name);
-          }
-        }
-      }
-
-      function loadChatMessages(teamId) {
-        console.log("Loading chat messages for team:", teamId);
+      function loadChatMessages(teamId, messageId) {
         clearChatMessages();
-        showLoadingState("chatMessages");
-
-        fetch(`/api/chat/messages/${teamId}`)
-          .then((response) => {
-            console.log("Chat messages response status:", response.status);
-            return response.json();
-          })
-          .then((data) => {
-            console.log("Chat messages data:", data);
-            if (data.success) {
-              chatMessages = data.messages;
-              console.log("Loaded", chatMessages.length, "chat messages");
-              displayChatMessages();
-            } else {
-              console.error("Error loading chat messages:", data.message);
-              showSystemMessage(
-                "Failed to load chat messages: " +
-                  (data.message || "Unknown error")
-              );
-            }
-          })
-          .catch((error) => {
-            console.error("Error loading chat messages:", error);
-            showSystemMessage("Failed to load chat messages: " + error.message);
-          });
+        workspace.readChat(teamId, messageId, (messages) => {
+          chatMessages = messages;
+          displayChatMessages();
+        });
       }
 
       function clearChatMessages() {
@@ -6023,47 +5531,17 @@
         }
       }
 
-      function showChatWelcome() {
-        const chatMessagesContainer = document.getElementById("chatMessages");
-        if (chatMessagesContainer) {
-          let welcomeMessage = "Welcome to Team Chat";
-          let welcomeDescription =
-            "Select a team above to start chatting with your team members";
-
-          if (!teams || teams.length === 0) {
-            welcomeMessage = "No Teams Available";
-            welcomeDescription =
-              "You're not a member of any teams yet. Ask your admin to add you to a team!";
-          }
-
-          chatMessagesContainer.innerHTML = `
-            <div class="chat-welcome">
-              <div class="welcome-icon">
-                <i class="fas fa-comments"></i>
-              </div>
-              <h3>${welcomeMessage}</h3>
-              <p>${welcomeDescription}</p>
-            </div>
-          `;
-        }
-
-        // Reset chat header
-        const chatTitle = document.querySelector(
-          "#chat-section .section-title"
-        );
-        if (chatTitle) {
-          chatTitle.innerHTML = `
-            <i class="fas fa-comments"></i>
-            Team Chat
-          `;
-        }
-      }
-
       function displayChatMessages() {
         const chatMessagesContainer = document.getElementById("chatMessages");
         if (!chatMessagesContainer) return;
 
         chatMessagesContainer.innerHTML = "";
+        renderedMessageIds.clear();
+
+        if (!chatMessages.length) {
+          workspace.showChatWelcome(Boolean(currentChatTeam));
+          return;
+        }
 
         chatMessages.forEach((message) => {
           addMessageToChat(message);
@@ -6084,6 +5562,7 @@
         console.log("Adding message to chat:", message); // Debug log
         const chatMessagesContainer = document.getElementById("chatMessages");
         if (!chatMessagesContainer) return;
+        chatMessagesContainer.querySelector(".chat-welcome")?.remove();
 
         if (message && message._id) {
           renderedMessageIds.add(message._id);
@@ -6180,7 +5659,7 @@
         }
 
         messageElement.innerHTML = `
-          <div class="message-avatar">${senderInitials.toUpperCase()}</div>
+          <div class="message-avatar">${escapeHtml(senderInitials.toUpperCase())}</div>
           <div class="message-content">
             <div class="message-header">
               <span class="sender-name">${escapeHtml(senderName)}</span>
@@ -6196,6 +5675,7 @@
           </div>
         `;
 
+        workspace.addMessageAction(messageElement, message, currentChatTeam);
         chatMessagesContainer.appendChild(messageElement);
         chatMessagesContainer.scrollTop = chatMessagesContainer.scrollHeight;
       }
@@ -7141,7 +6621,8 @@
               if (response.ok) {
                 showNotification("Request cancelled successfully", "success");
                 loadPendingRequests(); // Refresh the list
-                loadAvailableTeams(); // Refresh available teams
+                loadAvailableTeams();
+            workspace.refreshInbox();
               } else {
                 const error = await response.json();
                 showNotification(
@@ -7160,7 +6641,7 @@
       async function loadAvailableTeams() {
         try {
           const response = await fetch(
-            `/api/invitations/available-teams?t=${Date.now()}`,
+            `/api/invitations/available-teams?publicOnly=true&t=${Date.now()}`,
             {
               credentials: "include",
               cache: "no-cache",
@@ -7194,8 +6675,8 @@
           grid.innerHTML = `
                     <div class="empty-state">
                         <i class="fas fa-users"></i>
-                        <h3>No available teams</h3>
-                        <p>There are no teams you can join at the moment</p>
+                        <h3>No public teams to join</h3>
+                        <p>You can join a private team from an invitation in Inbox.</p>
                     </div>
                 `;
           return;
@@ -7476,7 +6957,8 @@
 
           if (res.ok) {
             showNotification(data.message, "success");
-            loadAvailableTeams(); // Refresh available teams
+            loadAvailableTeams();
+            workspace.refreshInbox();
           } else {
             showNotification(
               data.message || "Failed to send join request",
@@ -7499,7 +6981,7 @@
             `You received an invitation to join "${data.teamName}" from ${data.inviterName}`,
             "info"
           );
-          loadInvitations(); // Refresh invitations
+          workspace.refreshInbox(true);
         });
 
         memberSocket.on("invitation_response", (data) => {
@@ -7595,5 +7077,6 @@
         </div>
       </div>
     </div>
+    <%- include("../partials/workspace-dialogs") %>
   </body>
 </html>

@@ -351,6 +351,7 @@ router.get("/available-teams", authenticateSession, async (req, res) => {
     // Find available teams
     const availableTeams = await Team.find({
       _id: { $nin: [...userTeamIds, ...pendingTeamIds] },
+      ...(req.query.publicOnly === "true" ? { isPublic: true, isActive: true } : {}),
     }).populate("admin", "username email").select("name description admin createdAt members");
         
     // Add member count to each team

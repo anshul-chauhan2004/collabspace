@@ -25,6 +25,15 @@ const taskSchema = new mongoose.Schema(
       ref: "User",
       required: [true, "Task creator is required"],
     },
+    assignedTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
+    sourceMessage: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Message",
+      immutable: true,
+    },
     status: {
       type: String,
       enum: ["todo", "in_progress", "review", "completed", "cancelled"],
@@ -203,6 +212,7 @@ taskSchema.virtual("priorityColor").get(function () {
 taskSchema.index({ team: 1 });
 
 taskSchema.index({ createdBy: 1 });
+taskSchema.index({ assignedTo: 1, team: 1 });
 taskSchema.index({ status: 1 });
 taskSchema.index({ priority: 1 });
 taskSchema.index({ dueDate: 1 });
@@ -383,6 +393,7 @@ taskSchema.statics.findByTeam = function (teamId, options = {}) {
 
   if (options.status) query.status = options.status;
   if (options.priority) query.priority = options.priority;
+  if (options.assignedTo) query.assignedTo = options.assignedTo;
 
   return this.find(query)
     .populate("createdBy", "username firstName lastName avatar")
@@ -403,16 +414,24 @@ taskSchema.statics.findOverdue = function (teamId = null) {
 };
 
 // Static method to find tasks by user
-taskSchema.statics.findByUser = function (userId, options = {}) {
+taskSchema.statics.forUser = function (userId, options = {}) {
   const query = {
-    createdBy: userId,
+    $or: [
+      { createdBy: userId },
+      { assignedTo: userId, team: { $in: options.memberTeams || [] } },
+    ],
     isArchived: false,
   };
 
   if (options.status) query.status = options.status;
   if (options.team) query.team = options.team;
+  if (options.assignedTo) query.assignedTo = options.assignedTo;
 
-  return this.find(query)
+  return query;
+};
+
+taskSchema.statics.findByUser = function (userId, options = {}) {
+  return this.find(this.forUser(userId, options))
     .populate("team", "name")
     .sort(options.sort || { dueDate: 1, createdAt: -1 });
 };

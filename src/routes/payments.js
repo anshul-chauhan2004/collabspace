@@ -2,22 +2,12 @@ const express = require("express");
 const { requireAuth } = require("../middleware/auth");
 const { catchAsync } = require("../middleware/errorHandler");
 const { getStripe } = require("../config/stripe");
+const { proPlan } = require("../config/plans");
 const { logger } = require("../middleware/logger");
 
 const router = express.Router();
 
-const PLAN_CONFIG = {
-  pro: {
-    name: "CollabSpace Pro",
-    description: "Unlimited teams, automation workflows, and priority support.",
-    currency: process.env.STRIPE_CURRENCY || "usd",
-    unitAmount: Number.parseInt(process.env.STRIPE_PRO_UNIT_AMOUNT || "5900", 10),
-    interval: "month",
-    defaultSeats: Number.parseInt(process.env.STRIPE_PRO_DEFAULT_SEATS || "5", 10),
-    maxSeats: Number.parseInt(process.env.STRIPE_PRO_MAX_SEATS || "500", 10),
-    features: ["unlimited-teams", "automation", "priority-support"],
-  },
-};
+const PLAN_CONFIG = { pro: proPlan };
 
 function normalisePlan(plan) {
   return (plan || "pro").toLowerCase();
@@ -67,7 +57,7 @@ router.post(
 
     const appUrl = process.env.APP_URL || "http://localhost:3000";
     const successUrl = `${appUrl}/payment?status=success`;
-    const cancelUrl = `${appUrl}/payment?status=cancelled`;
+    const cancelUrl = `${appUrl}/payment?status=cancelled&seats=${seatCount}`;
 
     const session = await stripe.checkout.sessions.create({
       mode: "subscription",

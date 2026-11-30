@@ -39,6 +39,13 @@ const config = {
   // Files to copy
   copyFiles: [
     { src: "./src/app.js", dest: "./dist/app.js" },
+    { src: "./src/public/css/account.css", dest: "./dist/public/css/account.css" },
+    { src: "./src/public/js/account.js", dest: "./dist/public/js/account.js" },
+    { src: "./src/public/css/landing.css", dest: "./dist/public/css/landing.css" },
+    { src: "./src/public/css/public-pages.css", dest: "./dist/public/css/public-pages.css" },
+    { src: "./src/public/images/collabspace-mark.svg", dest: "./dist/public/images/collabspace-mark.svg" },
+    { src: "./src/public/css/workspace.css", dest: "./dist/public/css/workspace.css" },
+    { src: "./src/public/js/workspace.js", dest: "./dist/public/js/workspace.js" },
     { src: "./package.json", dest: "./dist/package.json" },
     { src: "./tailwind.config.js", dest: "./dist/tailwind.config.js" },
     { src: "./postcss.config.js", dest: "./dist/postcss.config.js" },

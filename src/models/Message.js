@@ -176,7 +176,7 @@ messageSchema.index({ createdAt: -1 });
 messageSchema.pre("save", function (next) {
   if (this.isModified("content") && this.messageType === "text") {
     // Extract mentions from content (@username)
-    const mentionRegex = /@(\w+)/g;
+    const mentionRegex = /(?:^|[^\w@.-])@([\w-]+)/g;
     const mentions = [];
     let match;
 

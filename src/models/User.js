@@ -76,6 +76,7 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    inboxSeenAt: Date,
     emailVerified: {
       type: Boolean,
       default: false,

@@ -1,0 +1,15 @@
+<section id="teams-section" class="content-section" style="display: none" aria-labelledby="workspace-teams-title">
+  <header class="workspace-heading">
+    <h1 id="workspace-teams-title">Teams</h1>
+    <% if (organiser) { %>
+      <button class="workspace-button workspace-primary" type="button" onclick="openCreateTeamModal()">Create team</button>
+    <% } %>
+  </header>
+  <div id="workspace-team-list" class="workspace-team-list" aria-live="polite"></div>
+  <% if (!organiser) { %>
+    <section class="workspace-discovery" aria-labelledby="workspace-discovery-title">
+      <h2 id="workspace-discovery-title">Find a team</h2>
+      <div id="available-teams-grid" class="teams-grid"></div>
+    </section>
+  <% } %>
+</section>

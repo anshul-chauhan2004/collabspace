@@ -16,6 +16,8 @@ const SSLManager = require("./config/ssl");
 // Import configurations and middleware
 const connectDB = require("./config/database");
 const { connectRedis, getRedisClient } = require("./config/redis");
+const { FREE_TEAM_LIMIT, proPlan, proSeatLimit, checkoutSeats, checkoutReturn, formatProPrice } = require("./config/plans");
+const { isStripeConfigured } = require("./config/stripe");
 const logger = require("./middleware/logger");
 const errorHandler = require("./middleware/errorHandler");
 const {
@@ -199,21 +201,25 @@ app.use("/api/payments", paymentRoutes);
 app.get("/", (req, res) => {
   res.render("pages/index", {
     title: "CollabSpace - Team Collaboration Platform",
-    user: null,
+    freeTeamLimit: FREE_TEAM_LIMIT,
+    proPrice: formatProPrice(),
   });
 });
 
 app.get("/register", (req, res) => {
   res.render("auth/register", {
-    title: "Register - CollabSpace",
-    user: null,
+    title: "Create an account - CollabSpace",
+    checkoutPath: checkoutReturn(req.query.next, req.query.seats),
+    seats: checkoutSeats(req.query.seats),
   });
 });
 
 app.get("/login", (req, res) => {
   res.render("auth/login", {
-    title: "Login - CollabSpace",
-    user: null,
+    title: "Sign in - CollabSpace",
+    checkoutPath: checkoutReturn(req.query.next, req.query.seats),
+    seats: checkoutSeats(req.query.seats),
+    prefillEmail: typeof req.query.email === "string" ? req.query.email : "",
   });
 });
 
@@ -296,12 +302,13 @@ app.get("/teams/:id", (req, res) => {
   res.redirect("/organiser-dashboard");
 });
 
-app.get("/chat", authenticateSession, (req, res) => {
-  res.render("chat", {
-    title: "Chat - CollabSpace",
-    user: req.user,
-    path: "/chat",
-  });
+app.get(["/chat", "/chat/:teamId"], authenticateWeb, (req, res) => {
+  const dashboard = req.user.role === "Organiser" ? "/organiser-dashboard" : "/member-dashboard";
+  const target = new URLSearchParams({ view: "chat" });
+  const teamId = req.params.teamId || req.query.team;
+  if (typeof teamId === "string") target.set("team", teamId);
+  if (typeof req.query.message === "string") target.set("message", req.query.message);
+  res.redirect(`${dashboard}?${target}`);
 });
 
 // Additional static pages routes
@@ -334,30 +341,28 @@ app.get("/terms", (req, res) => {
 });
 
 app.get("/payment", (req, res) => {
-  const proUnitAmount = Number.parseInt(
-    process.env.STRIPE_PRO_UNIT_AMOUNT || "5900",
-    10
-  );
-  const planCurrency = (process.env.STRIPE_CURRENCY || "usd").toUpperCase();
-  const maxSeats = Number.parseInt(
-    process.env.STRIPE_PRO_MAX_SEATS || "500",
-    10
-  );
+  const { unitAmount, currency } = proPlan;
+  const seatPrice = formatProPrice();
+  const selectedSeats = checkoutSeats(req.query.seats);
+  const isAuthenticated = Boolean(req.session?.userId);
+  const dashboard = req.session?.role === "Organiser" ? "/organiser-dashboard" : "/member-dashboard";
+  const amountFormat = seatPrice && new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: currency.toUpperCase(),
+  });
 
   res.render("pages/payment", {
-    title: "Payment - CollabSpace",
-    path: "/payment",
-    stripePublishableKey: process.env.STRIPE_PUBLISHABLE_KEY || "",
-    isAuthenticated: Boolean(req.user),
-    pricing: {
-      plan: "pro",
-      currency: planCurrency,
-      unitAmount: proUnitAmount,
-      unitAmountDisplay: Number.isFinite(proUnitAmount)
-        ? (proUnitAmount / 100).toFixed(2)
-        : "59.00",
-      seatMax: Number.isFinite(maxSeats) ? maxSeats : 500,
-    },
+    title: "Pro checkout - CollabSpace",
+    isAuthenticated,
+    workspacePath: isAuthenticated ? dashboard : "/login",
+    checkoutAvailable: Boolean(seatPrice && isStripeConfigured()),
+    checkoutStatus: req.query.status,
+    seatPrice,
+    unitAmount: seatPrice ? unitAmount : 0,
+    currency: currency.toUpperCase(),
+    selectedSeats,
+    seatLimit: proSeatLimit,
+    subtotal: amountFormat ? amountFormat.format(unitAmount * selectedSeats / 100) : "—",
   });
 });
 

@@ -1,0 +1,22 @@
+<aside class="account-preview" aria-labelledby="account-preview-title">
+  <div>
+    <h2 id="account-preview-title"><%= registering ? "Give your team a shared space." : "Pick up where you left off." %></h2>
+    <p><%= registering ? "Bring team chat and task boards together from the first conversation." : "Find your tasks and recent team mentions in My Work." %></p>
+  </div>
+  <figure class="account-preview-figure" role="img" aria-label="Example My Work view with two tasks and a recent team mention.">
+    <div class="account-demo" aria-hidden="true">
+      <div class="account-demo-heading">
+        <strong>My Work</strong>
+        <span>Studio North</span>
+      </div>
+      <div class="account-demo-list">
+        <div><span class="account-demo-dot"></span><strong>Review the launch checklist</strong><span>Today</span></div>
+        <div><span class="account-demo-dot account-demo-dot-active"></span><strong>Send the release notes</strong><span>Friday</span></div>
+      </div>
+      <div class="account-demo-mention">
+        <span class="account-demo-avatar">@</span>
+        <div><strong>Recent mention</strong><p>Mira mentioned you in Team Chat.</p></div>
+      </div>
+    </div>
+  </figure>
+</aside>
